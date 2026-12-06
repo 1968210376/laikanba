@@ -1,7 +1,8 @@
-.chr/
-.chr-*/
 .agent-browser*/
+.chr-*/
+.chr/
+__pycache__/
+laikanba-static.zip
+node_modules/
 shot.png
 shot.sh
-node_modules/
-__pycache__/
