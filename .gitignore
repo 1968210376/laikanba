@@ -1,0 +1,7 @@
+.chr/
+.chr-*/
+.agent-browser*/
+shot.png
+shot.sh
+node_modules/
+__pycache__/

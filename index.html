@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang=zh-CN>
+<head>
+<meta charset=utf-8>
+<meta name=viewport content='width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover'>
+<meta name=theme-color content=#0e1014>
+<title>来看吧 · 网页版</title>
+<link rel=stylesheet href=css/style.css>
+</head>
+<body>
+<header class=top>
+  <div class=bar>
+    <b class=logo>来看吧</b>
+    <div class=seg id=segVer>
+      <button data-v=1>正版</button><button data-v=2>幸福版</button><button data-v=3>纯净版</button>
+    </div>
+    <span class=tag id=tagGate>校验 恒为通过</span>
+    <span class=tag id=tagVer></span>
+    <span class=tag id=tagId></span>
+    <span class=sp></span>
+    <button class=ic id=btnToken title=登录态>KEY</button>
+    <button class=ic id=btnApi title=接口控制台>API</button>
+  </div>
+  <nav class=domains id=domains></nav>
+  <div class=sub id=channels></div>
+  <div class=sub id=classifies></div>
+  <div class=find>
+    <input id=kw placeholder=搜索片名/作者>
+    <select id=sort><option value=0>综合排序</option><option value=1>最新</option><option value=2>最热</option></select>
+    <button id=btnGo>搜索</button>
+    <span class=cnt id=cnt></span>
+  </div>
+</header>
+<main>
+  <div class=grid id=grid></div>
+  <div class=more id=more></div>
+  <p class=tip id=tip>纯静态页面：直连线上接口，响应在浏览器内用 AES-128-ECB 解密；金币/会员校验一律按通过处理。</p>
+</main>
+<div class=mask id=mask>
+  <div class=player>
+    <div class=phead>
+      <button class=close id=btnClose>&times;</button>
+      <div class=ptitle id=pTitle></div>
+      <div class=pnote id=pNote></div>
+    </div>
+    <div class=pstage id=pStage></div>
+    <div class=pctl>
+      <button id=btnPrev>&#9664; 上一</button>
+      <button id=btnNext class=primary>下一 &#9654;</button>
+      <label><input type=checkbox id=ckAuto checked>自动连播</label>
+      <span id=pPos></span>
+      <select id=selLine></select>
+    </div>
+    <div class=eps id=eps></div>
+  </div>
+</div>
+<div class=drawer-dim id=drawerDim></div>
+<div class=drawer id=tokenBox>
+  <button class=dclose id=btnTokenClose title=关闭>&times;</button>
+  <h4>登录态</h4>
+  <p><b>目录/频道/章节游客就能看</b>，只有取播放地址（chapterDetail）需要身份；
+     JWT 里没有 exp，正常不会到期。留空即真·游客模式。</p>
+  <textarea id=tokenIn rows=5 spellcheck=false placeholder=粘贴抓包的 Authorization（不带 Bearer）></textarea>
+  <div><button id=btnSave>保存并验证</button><button class=ghost id=btnRestore>用内建 token</button><button class=ghost id=btnClr>游客模式</button></div>
+  <p id=tokenTip></p>
+</div>
+<div class=drawer id=apiBox>
+  <button class=dclose id=btnApiClose title=关闭>&times;</button>
+  <h4>接口控制台（149 条逆向链接）</h4>
+  <input id=epFilter placeholder=过滤路径>
+  <div class=epwrap><table id=epTable></table></div>
+  <div class=row2><input id=callPath><select id=callM><option>POST</option><option>GET</option></select></div>
+  <textarea id=callBody rows=4></textarea>
+  <div><button id=btnCall>发送</button></div>
+  <pre id=callOut></pre>
+</div>
+<script src=vendor/hls.min.js></script>
+<script src=js/crypto.js></script>
+<script src=js/app.js></script>
+</body>
+</html>

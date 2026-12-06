@@ -1,0 +1,1787 @@
+[
+ {
+  "path": "/api/app/ad/getServingInfo",
+  "method": "POST",
+  "body": {
+   "adType": 1
+  },
+  "group": "app",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/app/ad/submitServing",
+  "method": "POST",
+  "body": {
+   "adType": 1
+  },
+  "group": "app",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/app/ad/verifyInitSdk",
+  "method": "POST",
+  "body": {},
+  "group": "app",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/app/article",
+  "method": "POST",
+  "body": {
+   "type": 1
+  },
+  "group": "app",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/app/notice",
+  "method": "GET",
+  "body": {},
+  "group": "app",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/app/notice/detail",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "app",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/app/notice/read",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "app",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/app/startSkip",
+  "method": "POST",
+  "body": {},
+  "group": "app",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/app/submitFailDomain",
+  "method": "POST",
+  "body": {
+   "domain": "x"
+  },
+  "group": "app",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/app/version",
+  "method": "GET",
+  "body": {},
+  "group": "app",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/auth/login",
+  "method": "POST",
+  "body": {
+   "grantType": "visitor",
+   "clientId": "lshare"
+  },
+  "group": "auth",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/auth/logout",
+  "method": "POST",
+  "body": {},
+  "group": "auth",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/auth/sendSms",
+  "method": "POST",
+  "body": {
+   "phonenumber": "13800000000"
+  },
+  "group": "auth",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/cartoon/channel",
+  "method": "GET",
+  "body": {},
+  "group": "cartoon",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/cartoon/chapterDetail",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "cartoon",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/cartoon/chapterList",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "cartoon",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/cartoon/classify",
+  "method": "GET",
+  "body": {},
+  "group": "cartoon",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/cartoon/collect/add",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "cartoon",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/cartoon/collect/delete",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "cartoon",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/cartoon/collect/page",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 24
+  },
+  "group": "cartoon",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/cartoon/detail",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "cartoon",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/cartoon/list",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 24
+  },
+  "group": "cartoon",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/cartoon/posIdList",
+  "method": "POST",
+  "body": {
+   "posId": 1,
+   "page": 1,
+   "limit": 24
+  },
+  "group": "cartoon",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/cartoon/posid",
+  "method": "POST",
+  "body": {
+   "place": "index"
+  },
+  "group": "cartoon",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/cartoon/validatePurchase",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "cartoon",
+  "gate": true,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/config/adList",
+  "method": "GET",
+  "body": {},
+  "group": "config",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/config/app",
+  "method": "GET",
+  "body": {},
+  "group": "config",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/config/channel",
+  "method": "GET",
+  "body": {},
+  "group": "config",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/config/hotWord",
+  "method": "POST",
+  "body": {
+   "type": 1
+  },
+  "group": "config",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/config/list",
+  "method": "POST",
+  "body": {
+   "configId": "share.url"
+  },
+  "group": "config",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/config/startTips",
+  "method": "POST",
+  "body": {},
+  "group": "config",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/config/startad",
+  "method": "POST",
+  "body": {
+   "channel": "pageNovel"
+  },
+  "group": "config",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/config/tabs",
+  "method": "POST",
+  "body": {
+   "typeId": 1
+  },
+  "group": "config",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/config/value",
+  "method": "POST",
+  "body": {
+   "configId": "share.url"
+  },
+  "group": "config",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/fiction/channel",
+  "method": "GET",
+  "body": {},
+  "group": "fiction",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/fiction/chapterDetail",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "fiction",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/fiction/chapterList",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "fiction",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/fiction/chapterVoice",
+  "method": "POST",
+  "body": {
+   "chapterId": 1,
+   "voiceType": "1",
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "fiction",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/fiction/classify",
+  "method": "GET",
+  "body": {},
+  "group": "fiction",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/fiction/collect/add",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "fiction",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/fiction/collect/delete",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "fiction",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/fiction/collect/page",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 24
+  },
+  "group": "fiction",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/fiction/contentDetail",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "fiction",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/fiction/detail",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "fiction",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/fiction/list",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 24
+  },
+  "group": "fiction",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/fiction/posIdList",
+  "method": "POST",
+  "body": {
+   "posId": 1,
+   "page": 1,
+   "limit": 24
+  },
+  "group": "fiction",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/fiction/posid",
+  "method": "POST",
+  "body": {
+   "place": "index"
+  },
+  "group": "fiction",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/fiction/validatePurchase",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "fiction",
+  "gate": true,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/file/uploadUrl",
+  "method": "POST",
+  "body": {
+   "type": 1
+  },
+  "group": "file",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/finance/goldRecharge",
+  "method": "POST",
+  "body": {
+   "rechargeId": 1
+  },
+  "group": "finance",
+  "gate": false,
+  "play": false,
+  "money": true,
+  "note": ""
+ },
+ {
+  "path": "/api/finance/rechargeType",
+  "method": "POST",
+  "body": {
+   "type": 1
+  },
+  "group": "finance",
+  "gate": false,
+  "play": false,
+  "money": true,
+  "note": ""
+ },
+ {
+  "path": "/api/finance/userGrade",
+  "method": "GET",
+  "body": {},
+  "group": "finance",
+  "gate": false,
+  "play": false,
+  "money": true,
+  "note": ""
+ },
+ {
+  "path": "/api/game/balance2Game",
+  "method": "POST",
+  "body": {
+   "gameId": 5,
+   "gold": 100
+  },
+  "group": "game",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/game/classifyList",
+  "method": "GET",
+  "body": {},
+  "group": "game",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/game/game2Balance",
+  "method": "POST",
+  "body": {
+   "gameId": 5,
+   "gold": 100
+  },
+  "group": "game",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/game/gameBalance",
+  "method": "POST",
+  "body": {
+   "gameId": 5
+  },
+  "group": "game",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/game/goldScrolling",
+  "method": "GET",
+  "body": {},
+  "group": "game",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/game/infoList",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 20
+  },
+  "group": "game",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/game/playUrl",
+  "method": "POST",
+  "body": {
+   "gameId": 5
+  },
+  "group": "game",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/order/goldBuyList",
+  "method": "POST",
+  "body": {
+   "lastId": 0,
+   "page": 1,
+   "limit": 20
+  },
+  "group": "order",
+  "gate": false,
+  "play": false,
+  "money": true,
+  "note": ""
+ },
+ {
+  "path": "/api/order/goldConsumeScrolling",
+  "method": "GET",
+  "body": {},
+  "group": "order",
+  "gate": false,
+  "play": false,
+  "money": true,
+  "note": ""
+ },
+ {
+  "path": "/api/order/goldRecharge",
+  "method": "POST",
+  "body": {
+   "rechargeId": 1
+  },
+  "group": "order",
+  "gate": false,
+  "play": false,
+  "money": true,
+  "note": ""
+ },
+ {
+  "path": "/api/order/gradeRecharge",
+  "method": "POST",
+  "body": {
+   "gradeId": 1
+  },
+  "group": "order",
+  "gate": false,
+  "play": false,
+  "money": true,
+  "note": ""
+ },
+ {
+  "path": "/api/order/initiatingWithdrawal",
+  "method": "POST",
+  "body": {
+   "money": 1
+  },
+  "group": "order",
+  "gate": false,
+  "play": false,
+  "money": true,
+  "note": ""
+ },
+ {
+  "path": "/api/order/purchaseList",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 20
+  },
+  "group": "order",
+  "gate": false,
+  "play": false,
+  "money": true,
+  "note": ""
+ },
+ {
+  "path": "/api/order/withdrawList",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 20
+  },
+  "group": "order",
+  "gate": false,
+  "play": false,
+  "money": true,
+  "note": ""
+ },
+ {
+  "path": "/api/playlet/channel",
+  "method": "GET",
+  "body": {},
+  "group": "playlet",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/playlet/chapterDetail",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "playlet",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/playlet/chapterList",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "playlet",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/playlet/classify",
+  "method": "GET",
+  "body": {},
+  "group": "playlet",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/playlet/collect/add",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "playlet",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/playlet/collect/delete",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "playlet",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/playlet/collect/page",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 24
+  },
+  "group": "playlet",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/playlet/detail",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "playlet",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/playlet/download",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "playlet",
+  "gate": true,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/playlet/list",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 24
+  },
+  "group": "playlet",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/playlet/posIdList",
+  "method": "POST",
+  "body": {
+   "posId": 1,
+   "page": 1,
+   "limit": 24
+  },
+  "group": "playlet",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/playlet/posid",
+  "method": "POST",
+  "body": {
+   "place": "index"
+  },
+  "group": "playlet",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/playlet/validateDownload",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "playlet",
+  "gate": true,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/playlet/validatePurchase",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "playlet",
+  "gate": true,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/addViewRecord",
+  "method": "POST",
+  "body": {
+   "type": "playlet",
+   "resourceId": 1,
+   "chapterId": 1,
+   "viewProgress": 50,
+   "viewTime": 60
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/appid",
+  "method": "POST",
+  "body": {},
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/bindParent",
+  "method": "POST",
+  "body": {
+   "inviteCode": "66667777"
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/bindPhone",
+  "method": "POST",
+  "body": {
+   "phonenumber": "13800000000",
+   "code": "1234"
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/deleteViewRecord",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/editInfo",
+  "method": "POST",
+  "body": {
+   "showVersion": 3
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/editJgId",
+  "method": "POST",
+  "body": {
+   "jgId": ""
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/incentiveVideo",
+  "method": "POST",
+  "body": {
+   "actionType": "AwardVideo"
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": true,
+  "note": ""
+ },
+ {
+  "path": "/api/user/inviteRewards",
+  "method": "GET",
+  "body": {},
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/loginInfo",
+  "method": "GET",
+  "body": {},
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/logoff",
+  "method": "POST",
+  "body": {},
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/oaid",
+  "method": "POST",
+  "body": {
+   "oaid": "unknown"
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/payee/bind",
+  "method": "POST",
+  "body": {
+   "type": 1
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/payee/detail",
+  "method": "GET",
+  "body": {},
+  "group": "user",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/payee/list",
+  "method": "GET",
+  "body": {},
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/payee/sendSms",
+  "method": "POST",
+  "body": {
+   "phonenumber": "13800000000"
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/pwd/sendSms",
+  "method": "POST",
+  "body": {
+   "phonenumber": "13800000000"
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/pwd/update",
+  "method": "POST",
+  "body": {
+   "pwd": "123456"
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/pwd/updateVersion",
+  "method": "POST",
+  "body": {
+   "version": 3,
+   "pwd": "123456"
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/pwd/validateVersion",
+  "method": "POST",
+  "body": {
+   "pwd": "123456"
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/receiveAward",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": true,
+  "note": ""
+ },
+ {
+  "path": "/api/user/redEnvelope",
+  "method": "POST",
+  "body": {},
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": true,
+  "note": ""
+ },
+ {
+  "path": "/api/user/redEnvelopeDefine",
+  "method": "GET",
+  "body": {},
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/sendSms",
+  "method": "POST",
+  "body": {
+   "phonenumber": "13800000000"
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/signIn",
+  "method": "POST",
+  "body": {},
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": true,
+  "note": ""
+ },
+ {
+  "path": "/api/user/signInDefine",
+  "method": "GET",
+  "body": {},
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/taskFinishUp",
+  "method": "POST",
+  "body": {
+   "taskAction": "TaskRead"
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/taskList",
+  "method": "GET",
+  "body": {},
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/triggerTask",
+  "method": "POST",
+  "body": {
+   "actionType": "AwardVideo"
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/validateTask",
+  "method": "POST",
+  "body": {
+   "actionType": "AwardVideo"
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/viewRecord",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 20
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/user/viewRecordDetail",
+  "method": "POST",
+  "body": {
+   "resourceId": 1,
+   "type": 1
+  },
+  "group": "user",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/video/channel",
+  "method": "GET",
+  "body": {},
+  "group": "video",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/video/chapterDetail",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1,
+   "linkId": 1
+  },
+  "group": "video",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/video/chapterList",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "linkId": 1
+  },
+  "group": "video",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/video/classify",
+  "method": "GET",
+  "body": {},
+  "group": "video",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/video/collect/add",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "video",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/video/collect/delete",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "video",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/video/collect/page",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 24
+  },
+  "group": "video",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/video/detail",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "video",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/video/download",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1,
+   "linkId": 1
+  },
+  "group": "video",
+  "gate": true,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/video/list",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 24
+  },
+  "group": "video",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/video/posIdList",
+  "method": "POST",
+  "body": {
+   "posId": 1,
+   "page": 1,
+   "limit": 24
+  },
+  "group": "video",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/video/posid",
+  "method": "POST",
+  "body": {
+   "place": "index"
+  },
+  "group": "video",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/video/validateDownload",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "video",
+  "gate": true,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/video/validatePurchase",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1,
+   "linkId": 1
+  },
+  "group": "video",
+  "gate": true,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/vlog/collect/add",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "vlog",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/vlog/collect/delete",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "vlog",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/vlog/collect/page",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 24
+  },
+  "group": "vlog",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/vlog/detail",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "vlog",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/vlog/detailNoProce",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "vlog",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/vlog/download",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "vlog",
+  "gate": true,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/vlog/like",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "vlog",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/vlog/list",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 24
+  },
+  "group": "vlog",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/vlog/recommend",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "page": 1,
+   "limit": 10
+  },
+  "group": "vlog",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/vlog/validateDownload",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "vlog",
+  "gate": true,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/vlog/validatePurchase",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "vlog",
+  "gate": true,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/voice/channel",
+  "method": "GET",
+  "body": {},
+  "group": "voice",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/voice/chapterDetail",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "voice",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/voice/chapterList",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "voice",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/voice/classify",
+  "method": "GET",
+  "body": {},
+  "group": "voice",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/voice/collect/add",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "voice",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/voice/collect/delete",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "voice",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/voice/collect/page",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 24
+  },
+  "group": "voice",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/voice/detail",
+  "method": "POST",
+  "body": {
+   "id": 1
+  },
+  "group": "voice",
+  "gate": false,
+  "play": true,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/voice/list",
+  "method": "POST",
+  "body": {
+   "page": 1,
+   "limit": 24
+  },
+  "group": "voice",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/voice/posIdList",
+  "method": "POST",
+  "body": {
+   "posId": 1,
+   "page": 1,
+   "limit": 24
+  },
+  "group": "voice",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/voice/posid",
+  "method": "POST",
+  "body": {
+   "place": "index"
+  },
+  "group": "voice",
+  "gate": false,
+  "play": false,
+  "money": false,
+  "note": ""
+ },
+ {
+  "path": "/api/voice/validatePurchase",
+  "method": "POST",
+  "body": {
+   "id": 1,
+   "sequence": 1
+  },
+  "group": "voice",
+  "gate": true,
+  "play": false,
+  "money": false,
+  "note": ""
+ }
+]
