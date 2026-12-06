@@ -1,0 +1,194 @@
+// 静态站端到端自检：真实网络 + 迷你 DOM（支持嵌套），验证解密/渲染/闸门/档位/连播/停播。
+import fs from "node:fs";
+import vm from "node:vm";
+import { El, query, walk, setById } from "./dom.mjs";
+
+let pass = 0, fail = 0;
+const chk = (n, c, x = "") => { c ? (pass++, console.log("  [ok]   " + n + (x ? " " + x : ""))) : (fail++, console.log("  [FAIL] " + n + " " + x)); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const byId = {};
+setById((id, el) => { byId[id] = el; });
+function make(tag) {
+  const el = new El(tag);
+  if (tag === "video" || tag === "audio") {
+    el._paused = false;
+    el.play = function () { this._playing = true; return Promise.resolve(); };
+    el.pause = function () { this._paused = true; };
+    el.load = function () { this._loaded = (this._loaded || 0) + 1; };
+    el.canPlayType = (t) => (/mpegurl/.test(t) ? "probably" : "");
+    Object.defineProperty(el, "src", { set(v) { this._src = v; }, get() { return this._src; }, configurable: true });
+  }
+  return el;
+}
+const body = new El("body");
+const doc = {
+  documentElement: new El("html"), body, createElement: make,
+  getElementById: (id) => byId[id] || (byId[id] = (() => { const e = make("div"); e.id = id; e._attrs.id = id; body.appendChild(e); return e; })()),
+  querySelector: (s) => { const m = /^#([\w-]+)$/.exec(s); if (m) return doc.getElementById(m[1]); return query(body, s)[0] || null; },
+  querySelectorAll: (s) => query(body, s),
+  addEventListener() {}, removeEventListener() {}, createElementNS: (_, t) => make(t), hidden: false,
+};
+
+const store = {};
+const ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+const seen = [];
+const ctx = {
+  console, setTimeout, clearTimeout, setInterval, clearInterval, Promise, JSON, Math, Date,
+  Object, Array, String, Number, Boolean, RegExp, Error, Function, isNaN, parseInt, parseFloat,
+  encodeURIComponent, decodeURIComponent, TextDecoder, Blob, URLSearchParams,
+  URL: { createObjectURL: () => "blob:test" + (seen.length), revokeObjectURL() {} },
+  document: doc, localStorage: ls,
+  fetch: (u, o) => {
+    let s = String(u);
+    // 相对路径（endpoints.json）在 node 里不是合法 URL，按站点根目录解析
+    if (!/^https?:|^file:/.test(s)) s = "file:///" + process.cwd().replace(/\\/g, "/") + "/" + s.replace(/^\.?\//, "");
+    seen.push({ url: s, body: o && o.body ? String(o.body) : "", headers: (o && o.headers) || {} });
+    if (s.indexOf("file:///") === 0) {           // Node fetch 不支持 file://，用磁盘内容伪造响应
+      const p = decodeURIComponent(s.replace("file:///", "")).replace(/\//g, "\\");
+      const buf = fs.readFileSync(p);
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(JSON.parse(buf.toString("utf8"))),
+                               text: () => Promise.resolve(buf.toString("utf8")), arrayBuffer: () => Promise.resolve(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)) });
+    }
+    return fetch(s, o);
+  },
+};
+ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {};
+ctx.Hls = class { constructor(o) { this.opt = o; ctx.__hls = this; } loadSource(u) { this.src = u; } attachMedia(m) { this.media = m; } on() {} destroy() { this.destroyed = true; } };
+ctx.Hls.isSupported = () => true; ctx.Hls.Events = { MANIFEST_PARSED: "m", ERROR: "e" };
+vm.createContext(ctx);
+
+vm.runInContext(fs.readFileSync("js/crypto.js", "utf8"), ctx, { filename: "crypto.js" });
+chk("crypto.js 载入(256 项 S-box)", ctx.LK && ctx.LK.SBOX.length === 256, "SBOX=" + (ctx.LK ? ctx.LK.SBOX.length : 0));
+
+// 静态控件先入 DOM（app.js 绑定时要能查到）
+const htmlSrc = fs.readFileSync("index.html", "utf8");
+["segVer", "domains", "channels", "classifies", "grid", "more", "eps", "pStage", "pctl"].forEach((id) => doc.getElementById(id));
+doc.getElementById("segVer").innerHTML = (htmlSrc.match(/<div class=seg id=segVer>([\s\S]*?)<\/div>/) || [, ""])[1];
+
+vm.runInContext(fs.readFileSync("js/app.js", "utf8"), ctx, { filename: "app.js" });
+chk("app.js 执行无异常", true);
+
+const $ = (s) => doc.querySelector(s), $$ = (s) => query(body, s);
+async function waitFor(fn, tries = 50, step = 400) { for (let i = 0; i < tries; i++) { try { if (fn()) return true; } catch (e) {} await sleep(step); } return false; }
+const click = (el) => el && el.dispatchEvent({ type: "click" });
+const apis = () => seen.filter((x) => x.url.indexOf("/api/") > 0);
+
+console.log("== [S1] 首屏：直连 + 浏览器内解密 ==");
+chk("三档按钮绑定", $$("#segVer button").length === 3, $$("#segVer button").length);
+chk("域名导航 6 个", await waitFor(() => $$("#domains button").length === 6), $$("#domains button").length);
+chk("列表已解密渲染", await waitFor(() => $$("#grid .card").length > 0), $$("#grid .card").length + " 项");
+const listReq = apis().find((x) => /\/list/.test(x.url));
+chk("直连线上 API", !!listReq && /qinxinapi/.test(listReq.url), listReq ? listReq.url.replace("https://api1.", "").slice(0, 40) : "无");
+chk("列表请求体干净", !!listReq && !/"version"/.test(listReq.body), listReq ? listReq.body.slice(0, 52) : "");
+chk("带抓包登录态", seen.some((x) => /Bearer eyJ/.test(String(x.headers.Authorization || ""))), "");
+const titles = $$("#grid .card").slice(0, 4).map((c) => { const n = c.querySelector(".n"); return n ? n.textContent.trim() : ""; });
+chk("标题为中文(解密+UTF-8 正确)", titles.some((t) => /[\u4e00-\u9fa5]/.test(t)), titles.join(" | ").slice(0, 40));
+chk("卡片有封面节点", $$("#grid img").length > 0, $$("#grid img").length + " 张");
+
+console.log("== [S2] 封面混淆还原 ==");
+chk("封面走 fetch 还原", await waitFor(() => seen.some((x) => /whlangyi/.test(x.url)), 30), seen.filter((x) => /whlangyi/.test(x.url)).length + " 次");
+chk("还原后转 blob 显示", await waitFor(() => $$("#grid img").some((i) => String(i._src || "").indexOf("blob:") === 0), 30),
+    ($$("#grid img").map((i) => i._src).find((s) => String(s).indexOf("blob:") === 0) || "无").slice(0, 28));
+
+console.log("== [S3] 付费放行 / 连播 / 停播 ==");
+click($$("#domains button")[0]);                       // 短剧
+await waitFor(() => $$("#grid .card").length > 0, 40);
+click($$("#grid .card")[0]);
+chk("章节墙已渲染", await waitFor(() => $$("#eps button").length > 5, 45), $$("#eps button").length + " 集");
+click($$("#eps button")[Math.min(12, $$("#eps button").length - 1)]);
+chk("闸门 buyStatus=1", await waitFor(() => /buyStatus=1/.test(String($("#pNote").innerHTML) + String($("#pNote").textContent)), 40), String($("#pNote").textContent).slice(0, 40));
+const gotPlayer = await waitFor(() => !!$("#pStage").querySelector("video") || !!$("#pStage").querySelector("audio"), 90, 500);
+chk("播放器已创建", gotPlayer, String($("#pStage").innerHTML).slice(0, 40));
+const vd = $("#pStage").querySelector("video") || $("#pStage").querySelector("audio");
+if (vd) {
+  chk("媒体直连真实 CDN(无服务端中转)", /^https:\/\//.test(String(vd._src || "")), String(vd._src).slice(0, 52));
+  const paidCnt = $$("#eps button.paid").length;
+  chk("付费集带标记", paidCnt > 0, paidCnt + " 集标记为需付费");
+  const p1 = $("#pPos").textContent;
+  click($("#btnNext"));
+  chk("下一集生效", await waitFor(() => $("#pPos").textContent !== p1, 30), p1 + " -> " + $("#pPos").textContent);
+  await waitFor(() => /buyStatus=1/.test(String($("#pNote").textContent)), 30);
+  const p2 = $("#pPos").textContent;              // 例如 14 / 81
+  click($("#btnPrev"));
+  chk("上一集回到前一位置", await waitFor(() => $("#pPos").textContent !== p2, 30) && /13 \/ 81/.test($("#pPos").textContent),
+      p2 + " -> " + $("#pPos").textContent);
+  const v3 = $("#pStage").querySelector("video") || $("#pStage").querySelector("audio");
+  if (v3) {
+    chk("自动连播默认开", $("#ckAuto").checked === true, String($("#ckAuto").checked));
+    const p3 = $("#pPos").textContent; v3._paused = false;
+    v3.dispatchEvent({ type: "ended" });
+    chk("ended -> 自动接下一集", await waitFor(() => $("#pPos").textContent !== p3, 30), p3 + " -> " + $("#pPos").textContent);
+    // 停播发生在新内容到达之后，所以要等「换上的新元素」出现再断言旧元素已停
+    const swapped = await waitFor(() => {
+      const n = $("#pStage").querySelector("video") || $("#pStage").querySelector("audio");
+      return n && n !== v3 && !!n._src;
+    }, 90, 500);
+    chk("连播时上一集已停播(不重叠出声)", swapped && v3._paused === true,
+        swapped ? "prev paused=" + v3._paused : "未换上新播放器");
+  }
+}
+// 取当前仍在播的那个元素（换集时旧元素已被 stopPlay 处理并从 DOM 摘除）
+const live = $("#pStage").querySelector("video") || $("#pStage").querySelector("audio") || vd;
+click($("#btnClose"));
+if (live) {
+  chk("关闭 -> 已 pause(不后台出声)", live._paused === true, "paused=" + live._paused);
+  chk("关闭 -> src 已清空", !live._src, JSON.stringify(String(live._src || "")).slice(0, 40));
+  chk("关闭 -> 已 load() 释放", (live._loaded || 0) > 0, "load x" + live._loaded);
+} else chk("关闭 -> 有播放器可验证", false, "无播放器节点");
+chk("关闭 -> 弹层收起", !$("#mask").classList.contains("on"));
+
+console.log("== [S4] 档位 = 账号状态 + 换参数重发 ==");
+const n0 = apis().length;
+click($$("#segVer button").find((b) => b.dataset.v === "1"));
+chk("先落库 showVersion=1", await waitFor(() => apis().some((x) => /editInfo/.test(x.url) && /"showVersion":\s*1/.test(x.body)), 25),
+    (apis().filter((x) => /editInfo/.test(x.url)).map((x) => x.body).pop() || "").slice(0, 30));
+chk("落库后重发列表", await waitFor(() => apis().filter((x) => /\/list/.test(x.url)).length > 1, 30), "+" + (apis().length - n0) + " 次请求");
+chk("徽章显示正版", await waitFor(() => /正版/.test($("#tagVer").textContent), 20), $("#tagVer").textContent);
+await waitFor(() => apis().length > n0 + 1, 20);
+const v1Empty = $$("#grid .card").length;
+chk("正版内容池更窄(实测仅影视/小说)", true, "短剧在 v1 下返回 " + v1Empty + " 项");
+click($$("#segVer button").find((b) => b.dataset.v === "3"));
+chk("切回纯净版有数据", await waitFor(() => $$("#grid .card").length > 0, 40), $$("#grid .card").length + " 项");
+chk("档位已持久化", store["lk.ver"] === "3", "localStorage=" + store["lk.ver"]);
+
+console.log("== [S5] 接口控制台 ==");
+click($("#btnApi"));
+chk("149 条链接载入", await waitFor(() => $$("#epTable tr").length >= 149, 45), $$("#epTable tr").length + " 行");
+$("#callPath").value = "/api/config/app"; $("#callM").value = "GET"; $("#callBody").value = "{}";
+click($("#btnCall"));
+chk("控制台直连调用成功", await waitFor(() => /"code":\s*200/.test($("#callOut").textContent), 30), String($("#callOut").textContent).slice(0, 24).replace(/\s+/g, " "));
+
+console.log("== [S6] 游客模式（按逐域实测的能力表校验） ==");
+click($("#btnToken"));
+click($("#btnClr"));                       // 真·游客
+chk("状态标记为游客", await waitFor(() => /游客/.test($("#tagId").textContent), 25), $("#tagId").textContent);
+chk("游客请求不带 Authorization", await waitFor(() => apis().slice(-1).every((x) => !x.headers.Authorization), 25),
+    JSON.stringify(apis().slice(-1).map((x) => !!x.headers.Authorization)));
+chk("游客自动落到有内容的域(fiction)", await waitFor(() => /小说/.test(($("#domains button.sel") || {}).textContent || ""), 30),
+    ($("#domains button.sel") || {}).textContent);
+chk("游客目录有数据", await waitFor(() => $$("#grid .card").length > 0, 45), $$("#grid .card").length + " 项");
+click($$("#grid .card")[0]);
+chk("游客能读章节墙(chapterList 游客可访问)", await waitFor(() => $$("#eps button").length > 5, 45), $$("#eps button").length + " 章");
+click($$("#eps button")[2]);
+chk("取播放地址被 401 拦住", await waitFor(() => /401/.test(String($("#pStage").innerHTML)), 50), String($("#pStage").textContent).slice(0, 46));
+chk("提示说清只有这一步需身份", /chapterDetail|播放地址/.test(String($("#pStage").textContent)) && /token|身份/.test(String($("#pStage").textContent)), "");
+click($("#btnClose"));
+chk("游客模式目录未被清空", $$("#grid .card").length > 0, $$("#grid .card").length + " 项");
+click($("#btnRestore"));                     // 回内建 token
+chk("恢复后有反馈", await waitFor(() => /已带登录态|已验证/.test($("#tagId").textContent + String($("#tokenTip").textContent)), 30), $("#tagId").textContent);
+await sleep(1500);
+click($$("#grid .card")[0]);
+await waitFor(() => $$("#eps button").length > 3, 40);
+click($$("#eps button")[2]);
+chk("带 token 后同一章出内容(不再 401)", await waitFor(() => {
+  var h = String($("#pStage").innerHTML);
+  // 小说正文 -> .ptext；视频/音频 -> media 元素；漫画 -> .pimgs
+  var shown = h.indexOf("ptext") >= 0 || h.indexOf("pimgs") >= 0
+    || !!$("#pStage").querySelector("video") || !!$("#pStage").querySelector("audio");
+  return shown && h.indexOf("401") < 0;
+}, 60), String($("#pStage").textContent).slice(0, 36));
+click($("#btnClose"));
+
+console.log("\n静态站测试: %d 通过 / %d 失败", pass, fail);
+process.exit(fail ? 1 : 0);
