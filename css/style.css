@@ -22,8 +22,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc)}
 .domains::-webkit-scrollbar{display:none}
 .domains button{flex:0 0 auto;background:var(--panel);color:var(--dim);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:14px}
 .domains button.sel{background:var(--acc);color:#04121b;border-color:var(--acc);font-weight:700}
-.sub{display:flex;gap:6px;padding:0 12px 7px;overflow-x:auto;scrollbar-width:none;font-size:13px}
-.sub::-webkit-scrollbar{display:none}
+.sub{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 7px;font-size:13px}
 .sub button{flex:0 0 auto;background:transparent;color:var(--dim);border:1px solid var(--line);border-radius:7px;padding:4px 10px;font-size:12.5px}
 .sub button.sel{color:#04121b;background:var(--ok);border-color:var(--ok);font-weight:700}
 .sub .lb{flex:0 0 auto;color:var(--dim);font-size:12px;align-self:center;min-width:34px}
