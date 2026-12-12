@@ -44,7 +44,7 @@ function lsDel(k) { delete mem[k]; try { localStorage.removeItem(k); } catch (e)
 
 var S = {
   base: API_BASES[0], domain: "playlet", channelId: 0, classifyId: 0, page: 1, keyword: "",
-  list: [], ver: +(lsGet("lk.ver") || 3),
+  sortType: +(lsGet("lk.sort") || 0), list: [], ver: +(lsGet("lk.ver") || 3),
   token: lsGet("lk.token") || BUILTIN_TOKEN,
   gate: lsGet("lk.gate") || "always_pass",
   auto: lsGet("lk.auto") !== "0",
@@ -229,6 +229,10 @@ function showImg(el, url) {
 }
 
 /* ---------- 顶部导航：域 -> 频道 -> 子分类 -> 列表 ---------- */
+$("#btnNav").onclick = function () {
+  var nav = $("#navWrap"); if (!nav) return; nav.classList.toggle("open");
+  this.classList.toggle("on", nav.classList.contains("open"));
+};
 function paintDomains() {
   $("#domains").innerHTML = DOMAINS.map(function (d) {
     return '<button data-k="' + d[0] + '" class="' + (d[0] === S.domain ? "sel" : "") + '">' + d[1] + "</button>";
@@ -256,7 +260,8 @@ function loadNav() {
   Promise.all([api("/api/" + d + "/channel", {}, "GET"), api("/api/" + d + "/classify", {})]).then(function (rs) {
     var ch = rs[0].data || [], cl = rs[1].data || [];
     S.channels = ch; paintSub("channels", ch.slice(0, 24), "channelId", "频道");
-    S.classifies = cl; paintSub("classifies", cl.slice(0, 40), "classifyId", "分类");
+    S.classifies = cl; paintSub("classifies", cl.slice(0, 60), "classifyId", "分类");
+    var nb = $("#navBadge"); if (nb) nb.textContent = ch.length + cl.length ? "(" + (ch.length + cl.length) + ")" : "";
     if (!ch.length && !cl.length) {
       // 部分域没有频道/分类（如短剧），退化为按推荐位分组
       return api("/api/" + d + "/posid", { place: "index" }).then(function (p) {
@@ -285,7 +290,7 @@ function cardHtml(x) {
 function loadList(reset) {
   if (reset) { S.page = 1; S.list = []; }
   $("#grid").innerHTML = '<div class=skeleton>' + new Array(9).join('<div class=sk-card><div class=sk-cv></div><div class=sk-line></div><div class=sk-line short></div></div>') + '</div>';
-  var body = { page: S.page, limit: 24, sortType: 0 };
+  var body = { page: S.page, limit: 24, sortType: S.sortType };
   if (S.keyword) body.keyword = S.keyword;
   if (S.classifyId) body.classifyId = S.classifyId;
   if (S.channelId) body.channelId = S.channelId;
@@ -398,6 +403,7 @@ function goChap(i, silent) {
   $("#pNote").innerHTML = '<span class=dim>解析中…</span>';
   api("/api/" + S.domain + "/validatePurchase", { id: S.curRes, sequence: c.sequence, chapterId: c.id }).then(function (v) {
     var d = v.data || {};
+    window.__lastGate = "buyStatus=" + d.buyStatus;   // 闸门结果留痕，避免被后续换号提示覆盖（自检/排障用）
     $("#pNote").innerHTML = "闸门 <b class=ok>buyStatus=" + d.buyStatus + "</b> · chargeType " + d.chargeType + " · " + esc(v.msg || "");
     return fetchDetail(body, 0);
   });
@@ -517,6 +523,7 @@ function renderMedia(url, title) {
   }
   // 播完自动连下一集
   el.addEventListener("ended", function () { if (S.auto) nextChap("播完"); });
+  wireMediaGestures(el);   // 鼠标/触屏长按 3x，松开恢复
   // 记录线路真实域名，供切档时智能预选（零额外请求）
   try {
     var host = (url.split("/")[2] || "").toLowerCase();
@@ -565,6 +572,10 @@ $$("#segVer button").forEach(function (b) { b.onclick = function () { setVer(+b.
 
 /* ---------- 控件绑定 ---------- */
 var searching = false;
+$("#sort").value = String(S.sortType);
+$("#sort").onchange = function () { S.sortType = +this.value || 0; lsSet("lk.sort", String(S.sortType)); loadList(true); };
+$("#btnRefresh").onclick = function () { var b=this; var old=b.textContent; b.textContent="刷新中…"; b.disabled=true;
+  var p=loadList(true); if (p && p.finally) p.finally(function(){b.textContent=old;b.disabled=false;}); else setTimeout(function(){b.textContent=old;b.disabled=false;},700); };
 $("#btnGo").onclick = function () {
   if (searching) return;
   S.keyword = $("#kw").value.trim(); S.classifyId = 0; S.channelId = 0;
@@ -578,12 +589,74 @@ $("#btnNext").onclick = function () { goChap(S.idx + 1); };
 $("#ckAuto").checked = S.auto;
 $("#ckAuto").onchange = function () { S.auto = this.checked; lsSet("lk.auto", this.checked ? "1" : "0"); };
 $("#btnClose").onclick = function () { stopPlay(); $("#pStage").innerHTML = ""; $("#mask").classList.remove("on"); closeDrawers(); };
+/* ---------- 播放器快捷键 / 长按倍速（像视频网站一样操作） ---------- */
+function withMedia(fn) { var m = S.media; if (!m) return; try { return fn(m); } catch (e) {} }
+var __hotNoteTimer = null;
+function flashNote(txt) {
+  var n = $("#pNote"); if (!n) return;
+  var oldHtml = n.innerHTML;
+  n.innerHTML = '<span class=ok>' + esc(txt) + '</span>';
+  clearTimeout(__hotNoteTimer);
+  __hotNoteTimer = setTimeout(function () { if (n.innerHTML.indexOf(esc(txt)) >= 0) n.innerHTML = oldHtml; }, 850);
+}
+function mediaSeek(d) {
+  withMedia(function (m) {
+    if (!isFinite(m.duration) || m.duration <= 0) { flashNote("视频还没加载好，稍等"); return; }
+    var t = (m.currentTime || 0) + d;
+    m.currentTime = Math.max(0, Math.min(m.duration - 0.1, t));
+    flashNote((d > 0 ? "快进 +" : "快退 ") + Math.abs(d) + "s");
+  });
+}
+function mediaVolume(d) {
+  withMedia(function (m) {
+    var v = Math.max(0, Math.min(1, (m.volume == null ? 1 : m.volume) + d));
+    m.volume = v; m.muted = false;
+    flashNote("音量 " + Math.round(v * 100) + "%");
+  });
+}
+function mediaToggle() {
+  withMedia(function (m) {
+    if (m.paused) m.play().catch(function () {}); else m.pause();
+    flashNote(m.paused ? "已暂停" : "播放中");
+  });
+}
+function wireMediaGestures(el) {
+  var timer = null, long = false, base = 1;
+  function down(e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    base = el.playbackRate || 1; long = false;
+    timer = setTimeout(function () {
+      long = true;
+      try { el.playbackRate = 3; flashNote("长按倍速 3x"); } catch (err) {}
+    }, 450);
+  }
+  function up() {
+    if (timer) clearTimeout(timer); timer = null;
+    if (long) { try { el.playbackRate = base; } catch (err) {} }
+    long = false;
+  }
+  el.addEventListener("pointerdown", down);
+  ["pointerup", "pointercancel", "pointerleave", "lostpointercapture"].forEach(function (k) { el.addEventListener(k, up); });
+  el.addEventListener("contextmenu", function (e) { if (long) e.preventDefault(); });
+}
 document.addEventListener("keydown", function (e) {
+  var tag = (e.target && e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select") return;   // 输入框里不抢快捷键
   if (e.key === "Escape" && ($("#tokenBox").classList.contains("on") || $("#apiBox").classList.contains("on"))) { closeDrawers(); return; }
   if (!$("#mask").classList.contains("on")) return;
-  if (e.key === "Escape") $("#btnClose").click();
-  if (e.key === "ArrowRight") goChap(S.idx + 1);
-  if (e.key === "ArrowLeft") goChap(S.idx - 1);
+  if (e.key === "Escape") { $("#btnClose").click(); return; }
+  var has = !!S.media;
+  if (e.key === " " || e.code === "Space") { e.preventDefault(); if (has) mediaToggle(); return; }
+  if (e.key === "ArrowRight") { e.preventDefault(); if (has) mediaSeek(5); else goChap(S.idx + 1); return; }
+  if (e.key === "ArrowLeft")  { e.preventDefault(); if (has) mediaSeek(-5); else goChap(S.idx - 1); return; }
+  if (e.key === "ArrowUp")    { e.preventDefault(); if (has) mediaVolume(0.1); else goChap(S.idx - 1); return; }
+  if (e.key === "ArrowDown")  { e.preventDefault(); if (has) mediaVolume(-0.1); else goChap(S.idx + 1); return; }
+  if (e.key === "PageDown") { e.preventDefault(); goChap(S.idx + 1); return; }
+  if (e.key === "PageUp") { e.preventDefault(); goChap(S.idx - 1); return; }
+  if (e.key === "f" || e.key === "F") {
+    withMedia(function (m) { if (m.requestFullscreen) m.requestFullscreen(); else if (m.webkitEnterFullscreen) m.webkitEnterFullscreen(); });
+    return;
+  }
 });
 document.addEventListener("visibilitychange", function () {
   if (document.hidden) $$("#pStage video, #pStage audio").forEach(function (m) { try { m.pause(); } catch (e) {} });

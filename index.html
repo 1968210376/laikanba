@@ -22,12 +22,18 @@
     <button class=ic id=btnApi title=接口控制台>API</button>
   </div>
   <nav class=domains id=domains></nav>
-  <div class=sub id=channels></div>
-  <div class=sub id=classifies></div>
+  <div class=navigation id=navWrap>
+    <button class=nav-toggle id=btnNav title=展开/收起分类>分类 <span id=navBadge></span></button>
+    <div class=nav-panel id=navPanel>
+      <div class=sub id=channels></div>
+      <div class=sub id=classifies></div>
+    </div>
+  </div>
   <div class=find>
     <input id=kw placeholder=搜索片名/作者>
-    <select id=sort><option value=0>综合排序</option><option value=1>最新</option><option value=2>最热</option></select>
+    <select id=sort><option value=0>综合</option><option value=2>最新上架</option><option value=10>冷门/潜力</option><option value=1>备用1</option></select>
     <button id=btnGo>搜索</button>
+    <button class=ghost id=btnRefresh title=重新拉取列表>刷新</button>
     <span class=cnt id=cnt></span>
   </div>
 </header>
@@ -50,6 +56,7 @@
       <label><input type=checkbox id=ckAuto checked>自动连播</label>
       <span id=pPos></span>
       <select id=selLine></select>
+      <span class=hint>空格播放/暂停 · ←→快退快进5s · ↑↓音量 · PageUp/Down换集 · F全屏 · 长按画面3x</span>
     </div>
     <div class=eps id=eps></div>
   </div>

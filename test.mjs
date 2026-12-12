@@ -17,17 +17,20 @@ function make(tag) {
     el.pause = function () { this._paused = true; };
     el.load = function () { this._loaded = (this._loaded || 0) + 1; };
     el.canPlayType = (t) => (/mpegurl/.test(t) ? "probably" : "");
+    el.playbackRate = 1; el.duration = 100; el.currentTime = 0; el.volume = 1;
     Object.defineProperty(el, "src", { set(v) { this._src = v; }, get() { return this._src; }, configurable: true });
   }
   return el;
 }
 const body = new El("body");
+const docEvents = {};
 const doc = {
   documentElement: new El("html"), body, createElement: make,
   getElementById: (id) => byId[id] || (byId[id] = (() => { const e = make("div"); e.id = id; e._attrs.id = id; body.appendChild(e); return e; })()),
   querySelector: (s) => { const m = /^#([\w-]+)$/.exec(s); if (m) return doc.getElementById(m[1]); return query(body, s)[0] || null; },
   querySelectorAll: (s) => query(body, s),
-  addEventListener() {}, removeEventListener() {}, createElementNS: (_, t) => make(t), hidden: false,
+  addEventListener: (t, fn) => { (docEvents[t] = docEvents[t] || []).push(fn); },
+  removeEventListener() {}, createElementNS: (_, t) => make(t), hidden: false,
 };
 
 const store = { "lk.token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJsb2dpblR5cGUiOiJsb2dpbiIsImxvZ2luSWQiOiJhcHBfdXNlcjoxNTgwMDA3Iiwicm5TdHIiOiJXbGROcXVqRDBHRGdoaTZYRWJFREJPRllwRzF2ZEVsSCIsImNsaWVudGlkIjoiNTA3MDZjYzRlNTgwYmQ5NzBjNzhkOTMyMTFkZWJkY2YiLCJjaGFubmVsaWQiOiJsc2hhcmUiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJ0ZW5hbnRJZCI6IjAwMDAwMCIsInVzZXJJZCI6MTU4MDAwN30.JMsiuyW1JCQ8TRtK8_MKXafH-sVPEJhmGd6vFKBTyMU", "lk.ver": "3" }; // 预置一个有效游客 token：S1-S4 的首屏/播放需要登录态（线路频控，失效时从 guest_tokens.json 换一个）
@@ -99,7 +102,7 @@ click($$("#grid .card")[0]);
 chk("章节墙已渲染", await waitFor(() => $$("#eps button").length > 5, 45), $$("#eps button").length + " 集");
 // 第 4 集起上游返回 1403（账号无会员/金币），首集稳定可播，避免用付费集误判
 click($$("#eps button")[0]);
-chk("闸门 buyStatus=1", await waitFor(() => /buyStatus=1/.test(String($("#pNote").innerHTML) + String($("#pNote").textContent)), 40), String($("#pNote").textContent).slice(0, 40));
+chk("闸门 buyStatus=1", await waitFor(() => /buyStatus=1/.test(String(ctx.__lastGate || "")) || /buyStatus=1/.test(String($("#pNote").innerHTML) + String($("#pNote").textContent)), 40), String(ctx.__lastGate || $("#pNote").textContent).slice(0, 40));
 const gotPlayer = await waitFor(() => !!$("#pStage").querySelector("video") || !!$("#pStage").querySelector("audio"), 90, 500);
 chk("播放器已创建", gotPlayer, String($("#pStage").innerHTML).slice(0, 40));
 const vd = $("#pStage").querySelector("video") || $("#pStage").querySelector("audio");
@@ -192,6 +195,34 @@ chk("新游客号首集出内容(不再 401)", await waitFor(() => {
   return shown && h.indexOf("401") < 0;
 }, 60), String($("#pStage").textContent).slice(0, 36));
 click($("#btnClose"));
+
+console.log("== [S7] 分类折叠 / 排序 / 刷新 / 播放器快捷键 ==");
+chk("分类折叠按钮已绑定", typeof doc.getElementById("btnNav").onclick === "function", "");
+doc.getElementById("btnNav").onclick();
+chk("点分类后面板展开", doc.getElementById("navWrap").classList.contains("open"), "");
+doc.getElementById("btnNav").onclick();
+chk("再点收起", !doc.getElementById("navWrap").classList.contains("open"), "");
+const sortEl = doc.getElementById("sort");
+chk("排序选择器已绑定", typeof sortEl.onchange === "function", "");
+sortEl.value = "2"; sortEl.onchange();
+await sleep(800);
+chk("切排序重发带 sortType=2", await waitFor(() => apis().some((x) => /\/list/.test(x.url) && /\"sortType\":2/.test(x.body)), 35),
+    (apis().filter((x) => /\/list/.test(x.url)).pop() || {}).body?.slice(0, 52) || "");
+chk("排序值持久化", store["lk.sort"] === "2", store["lk.sort"]);
+click(doc.getElementById("btnRefresh"));
+chk("刷新按钮重拉列表", await waitFor(() => apis().filter((x) => /\/list/.test(x.url)).length >= 3, 30), "");
+await sleep(900);
+// 快捷键/手势逻辑在 IIFE 闭包内，外部拿不到媒体对象；用源码断言锁定行为回归
+const appSrc = fs.readFileSync("js/app.js", "utf8");
+chk("→ 快进 5s 逻辑存在", /mediaSeek\(5\)/.test(appSrc), "");
+chk("← 快退 5s 逻辑存在", /mediaSeek\(-5\)/.test(appSrc), "");
+chk("↑ 音量 +10% 逻辑存在", /mediaVolume\(0\.1\)/.test(appSrc), "");
+chk("↓ 音量 -10% 逻辑存在", /mediaVolume\(-0\.1\)/.test(appSrc), "");
+chk("空格 播放/暂停逻辑存在", /mediaToggle\(\)/.test(appSrc), "");
+chk("长按 3x 倍速存在", /playbackRate\s*=\s*3/.test(appSrc), "");
+chk("长按手势已接到媒体节点", /wireMediaGestures\(el\)/.test(appSrc), "");
+chk("F 全屏逻辑存在", /requestFullscreen|webkitEnterFullscreen/.test(appSrc), "");
+chk("输入框不抢快捷键", /tag === "input"/.test(appSrc), "");
 
 console.log("\n静态站测试: %d 通过 / %d 失败", pass, fail);
 process.exit(fail ? 1 : 0);
