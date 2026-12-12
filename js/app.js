@@ -24,6 +24,14 @@ var DOMAINS = [["playlet", "短剧"], ["video", "影视"], ["fiction", "小说"]
 var PIRATE_OF = { pageNovel: "novelPirate", pageVideo: "videoPirate", pagePlaylet: "playletPirate",
                   pageCartoon: "cartoonPirate", pageVoice: "voicePirate", pageActivity: "activityPirate" };
 var VLABEL = { 1: "正版", 2: "幸福版", 3: "纯净版" };
+/* 当前服务端已不再按 showVersion 过滤内容池（实测全新游客/老token三档 list 完全相同），
+   所以这里按原版实测记录做前端档位可见性过滤，恢复"切档切内容"的体验。 */
+var VER_DOMAINS = {
+  1: { video: true, fiction: true },                                  // 正版：影视 + 小说
+  2: { video: true, fiction: true, voice: true, cartoon: true, vlog: true }, // 幸福版：5 类，无短剧
+  3: { playlet: true, video: true, fiction: true, voice: true, cartoon: true } // 纯净版：含短剧，无小视频
+};
+function verAllows(v, domain) { return !!(VER_DOMAINS[v] && VER_DOMAINS[v][domain]); }
 /* 游客能力表（逐域实测，非推测）：
      fiction/cartoon：list 与 posid 游客有数据（10 条 / 7、6 个栏目）
      playlet/video/voice：list 游客为 0 条，带 token 才有
@@ -235,10 +243,14 @@ $("#btnNav").onclick = function () {
 };
 function paintDomains() {
   $("#domains").innerHTML = DOMAINS.map(function (d) {
-    return '<button data-k="' + d[0] + '" class="' + (d[0] === S.domain ? "sel" : "") + '">' + d[1] + "</button>";
+    var allowed = verAllows(S.ver, d[0]);
+    return '<button data-k="' + d[0] + '" class="' + (d[0] === S.domain ? "sel" : "") + (allowed ? "" : " locked") + '" title="' + (allowed ? "" : VLABEL[S.ver] + "档位不开放") + '">' + d[1] + "</button>";
   }).join("");
   $$("#domains button").forEach(function (b) {
-    b.onclick = function () { S.domain = b.dataset.k; S.channelId = 0; S.classifyId = 0; S.page = 1; paintDomains(); loadNav(); loadList(true); };
+    b.onclick = function () {
+      if (!verAllows(S.ver, b.dataset.k)) { flashNote(VLABEL[S.ver] + "不开放" + b.textContent + "，请换档位"); return; }
+      S.domain = b.dataset.k; S.channelId = 0; S.classifyId = 0; S.page = 1; paintDomains(); loadNav(); loadList(true);
+    };
   });
 }
 
@@ -257,6 +269,12 @@ function paintSub(id, items, key, label) {
 
 function loadNav() {
   var d = S.domain;
+  if (!verAllows(S.ver, d)) { // 当前档位不开放这个内容池：不请求，直接给空导航
+    S.channels = []; S.classifies = [];
+    paintSub("channels", [], "channelId", "频道"); paintSub("classifies", [], "classifyId", "分类");
+    var nb0 = $("#navBadge"); if (nb0) nb0.textContent = "";
+    return Promise.resolve();
+  }
   Promise.all([api("/api/" + d + "/channel", {}, "GET"), api("/api/" + d + "/classify", {})]).then(function (rs) {
     var ch = rs[0].data || [], cl = rs[1].data || [];
     S.channels = ch; paintSub("channels", ch.slice(0, 24), "channelId", "频道");
@@ -289,6 +307,14 @@ function cardHtml(x) {
 
 function loadList(reset) {
   if (reset) { S.page = 1; S.list = []; }
+  if (!verAllows(S.ver, S.domain)) { // 档位过滤：换档立刻看到不同内容池
+    S.list = [];
+    $("#cnt").textContent = "共 0 项 · 已载 0";
+    $("#grid").innerHTML = '<p class=tip>' + esc(S.domain) + " 在<b>" + VLABEL[S.ver] + "</b>档位下内容为空 ——" +
+      "换档试试（正版只开放影视/小说，幸福版开放 5 类，纯净版含短剧），或换个频道/分类。</p>";
+    $("#more").innerHTML = "";
+    return Promise.resolve();
+  }
   $("#grid").innerHTML = '<div class=skeleton>' + new Array(9).join('<div class=sk-card><div class=sk-cv></div><div class=sk-line></div><div class=sk-line short></div></div>') + '</div>';
   var body = { page: S.page, limit: 24, sortType: S.sortType };
   if (S.keyword) body.keyword = S.keyword;
@@ -557,16 +583,21 @@ function paintVer() {
 function setVer(v) {
   S.ver = v; lsSet("lk.ver", String(v)); paintVer();
   $("#tagVer").textContent = VLABEL[v] + "…";
-  // 1) 先落库账号档位（实测 ~220ms 生效），否则重发请求拿到的还是旧内容池
-  api("/api/user/editInfo", { showVersion: v }).then(function () {
-    // 2) 用新参数重发当前页面请求并重渲染
-    $("#tagVer").textContent = VLABEL[v];
-    S.page = 1;
-    loadNav(); loadList(true);
-    if ($("#mask").classList.contains("on") && S.curRes) {
-      if (S.domain === "vlog") openDetail(S.curRes); else loadChapters();
-    }
-  });
+  // 切档后当前域若不开放，自动落到该档第一个可用内容池
+  if (!verAllows(v, S.domain)) {
+    var next = null;
+    DOMAINS.forEach(function (d) { if (!next && verAllows(v, d[0])) next = d[0]; });
+    if (next) { S.domain = next; S.channelId = 0; S.classifyId = 0; paintDomains(); }
+  }
+  paintDomains();
+  // 账号档位仍在后台落库（失败也不影响前端切换体验）
+  api("/api/user/editInfo", { showVersion: v }).catch(function () {});
+  $("#tagVer").textContent = VLABEL[v];
+  S.page = 1;
+  loadNav(); loadList(true);
+  if ($("#mask").classList.contains("on") && S.curRes) {
+    if (S.domain === "vlog") openDetail(S.curRes); else loadChapters();
+  }
 }
 $$("#segVer button").forEach(function (b) { b.onclick = function () { setVer(+b.dataset.v); }; });
 
