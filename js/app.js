@@ -335,7 +335,9 @@ function goChap(i, silent) {
       if (r.code !== 200) {
         var why = r.code === 401
           ? "取播放地址需要有效身份（目录与章节游客可看，只有这一步服务端硬验 token）。点右上角 KEY 粘贴新的 Authorization。"
-          : r.code === 1403 ? "所有线路都不可播，请到线路下拉手动选择或稍后重试。"
+          : r.code === 1403 ? (S.lines.length
+              ? "所有线路都不可播，请到线路下拉手动选择或稍后重试。"
+              : "该集观看次数已失效（上游限制，换线路无效）；请换一部资源或稍后再试。")
           : esc(r.msg || "");
         $("#pStage").innerHTML = '<p class=err>' + esc(r.code) + " · " + why + "</p>";
         return;
@@ -391,8 +393,19 @@ function renderMedia(url, title) {
         } else $("#pNote").innerHTML = '<span class=err>HLS ' + esc(i.details || "") + "</span>";
       }
     });
-  } else if (isM3u8 && el.canPlayType("application/vnd.apple.mpegurl")) {
-    el.src = url; el.play().catch(function () { tapHint(el); });   // Safari 原生 HLS
+  } else if (isAudio) {
+    // 听书域音频被上游整段 +0x12 混淆，浏览器直接 src 无法解码；fetch 还原成 Blob 再播
+    el.setAttribute("data-src", url);
+    if (S.blobs[url]) {
+      el.src = S.blobs[url]; el.play().catch(function () { tapHint(el); });
+    } else {
+      fetch(url, { mode: "cors" }).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+        var u = LK.decodeMediaBuf(buf);
+        var obj = URL.createObjectURL(new Blob([u], { type: LK.mediaMime(u) }));
+        S.blobs[url] = obj; el.src = obj;
+        el.play().catch(function () { tapHint(el); });
+      }).catch(function () { el.src = url; el.play().catch(function () { tapHint(el); }); });
+    }
   } else {
     el.src = url; el.play().catch(function () { tapHint(el); });
   }

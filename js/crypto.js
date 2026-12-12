@@ -129,6 +129,28 @@
     if (u[0] === 0x47 && u[1] === 0x49 && u[2] === 0x46) return true;                  // gif
     return false;
   }
+  /* 音频：上游听书音频同样整段 +0x12 混淆；识别 ftyp/mp3/wav/ogg magic 决定要不要还原 */
+  function mediaMagicOk(u) {
+    if (!u || u.length < 8) return false;
+    if (u[4] === 0x66 && u[5] === 0x74 && u[6] === 0x79 && u[7] === 0x70) return true; // ftyp mp4/m4a
+    if (u[0] === 0x49 && u[1] === 0x44 && u[2] === 0x33) return true;                    // ID3 mp3
+    if (u[0] === 0xFF && (u[1] & 0xE0) === 0xE0) return true;                            // mp3 frame sync
+    if (u[0] === 0x52 && u[1] === 0x49 && u[2] === 0x46 && u[3] === 0x46) return true;  // RIFF wav
+    if (u[0] === 0x4F && u[1] === 0x67 && u[2] === 0x67) return true;                   // OGG
+    return false;
+  }
+  function mediaMime(u) {
+    if (u[4] === 0x66 && u[5] === 0x74 && u[6] === 0x79 && u[7] === 0x70) return "audio/mp4";
+    if (u[0] === 0x52 && u[1] === 0x49 && u[2] === 0x46 && u[3] === 0x46) return "audio/wav";
+    if (u[0] === 0x4F && u[1] === 0x67 && u[2] === 0x67) return "audio/ogg";
+    return "audio/mpeg";
+  }
+  function decodeMediaBuf(buf) {
+    var u = new Uint8Array(buf);
+    if (mediaMagicOk(u)) return u;                     // 已是正常音频
+    var shifted = descramble(u);
+    return mediaMagicOk(shifted) ? shifted : u;         // 幂等，绝不误伤
+  }
   function decodeImageBuf(buf) {
     var u = new Uint8Array(buf);
     if (imageMagicOk(u)) return u;                     // 已是正常图
@@ -139,6 +161,6 @@
   global.LK = {
     KEY: KEY, SBOX: SBOX, hexToBytes: hexToBytes, ecbDecrypt: ecbDecrypt, unpad: unpad,
     looksHex: looksHex, decodeBody: decodeBody, descramble: descramble, decodeImageBuf: decodeImageBuf,
-    imageMagicOk: imageMagicOk
+    imageMagicOk: imageMagicOk, mediaMagicOk: mediaMagicOk, mediaMime: mediaMime, decodeMediaBuf: decodeMediaBuf
   };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -102,7 +102,8 @@ const gotPlayer = await waitFor(() => !!$("#pStage").querySelector("video") || !
 chk("播放器已创建", gotPlayer, String($("#pStage").innerHTML).slice(0, 40));
 const vd = $("#pStage").querySelector("video") || $("#pStage").querySelector("audio");
 if (vd) {
-  chk("媒体直连真实 CDN(无服务端中转)", /^https:\/\//.test(String(vd._src || "")), String(vd._src).slice(0, 52));
+  const vdSrc = String(vd._src || "");
+  chk("媒体直连真实 CDN(无服务端中转)", /^https:\/\//.test(vdSrc) && /qcloud|vod|whlangyi|ryplay/i.test(vdSrc), vdSrc.slice(0, 52));
   const paidCnt = $$("#eps button.paid").length;
   chk("付费集带标记", paidCnt > 0, paidCnt + " 集标记为需付费");
   const p1 = $("#pPos").textContent;
