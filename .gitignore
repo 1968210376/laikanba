@@ -6,3 +6,6 @@ laikanba-static.zip
 node_modules/
 shot.png
 shot.sh
+
+deploy.zip
+surge-deploy.zip
