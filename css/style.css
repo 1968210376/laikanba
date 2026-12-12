@@ -23,6 +23,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc)}
 .domains::-webkit-scrollbar{display:none}
 .domains button{flex:0 0 auto;background:var(--panel);color:var(--dim);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:14px}
 .domains button.sel{background:var(--acc);color:#04121b;border-color:var(--acc);font-weight:700}
+.domains button.locked{opacity:.4;text-decoration:line-through}
 /* 分类默认收起成一行，点「分类」展开；展开后最多 42vh 高，内部滚动，列表区不再被几十个分类挤没 */
 .navigation{padding:0 12px 6px}
 .nav-toggle{background:var(--panel);color:var(--dim);border:1px solid var(--line);border-radius:7px;padding:4px 10px;font-size:12px}
