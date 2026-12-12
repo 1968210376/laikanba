@@ -48,7 +48,7 @@ var S = {
   gate: lsGet("lk.gate") || "always_pass",
   auto: lsGet("lk.auto") !== "0",
   tokenDead: false,
-  eps: [], lines: [], curRes: 0, chaps: [], idx: -1, hls: null, blobs: {}
+  eps: [], lines: [], curRes: 0, chaps: [], idx: -1, hls: null, blobs: {}, media: null,
 };
 
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -76,8 +76,12 @@ function api(path, body, method) {
   if (S.token && !S.tokenDead) h.Authorization = "Bearer " + S.token;
   var opt = { method: m, headers: h, mode: "cors", credentials: "omit" };
   if (m === "POST") opt.body = JSON.stringify(body || {});
+  var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  if (ctl) opt.signal = ctl.signal;
+  var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
   return fetch(S.base + path, opt).then(function (r) { return r.text(); })
     .then(function (t) {
+      if (timer) clearTimeout(timer);
       var o = LK.decodeBody(t);
       if (o && o.code === 401 && S.token && !S.tokenDead && isBrowse(path)) {
         // 带 token 却被拒，而这个接口游客能看 -> 标记失效并去掉身份重试，浏览不受影响
@@ -86,6 +90,7 @@ function api(path, body, method) {
       }
       return S.gate === "always_pass" ? gatePass(path, o) : o;
     }).catch(function (e) {
+      if (timer) clearTimeout(timer);
       var i = API_BASES.indexOf(S.base);
       if (i < API_BASES.length - 1) { S.base = API_BASES[i + 1]; return api(path, body, method); }
       return { code: 599, msg: String((e && e.message) || e).slice(0, 130) + "（跨域失败或网络不可达）", data: null };
@@ -194,7 +199,7 @@ function cardHtml(x) {
 
 function loadList(reset) {
   if (reset) { S.page = 1; S.list = []; }
-  $("#grid").innerHTML = '<span class=spin></span>';
+  $("#grid").innerHTML = '<div class=skeleton>' + new Array(9).join('<div class=sk-card><div class=sk-cv></div><div class=sk-line></div><div class=sk-line short></div></div>') + '</div>';
   var body = { page: S.page, limit: 24, sortType: 0 };
   if (S.keyword) body.keyword = S.keyword;
   if (S.classifyId) body.classifyId = S.classifyId;
@@ -210,6 +215,10 @@ function loadList(reset) {
     $$("#grid .card").forEach(function (c) { c.onclick = function () { openDetail(+c.dataset.id); }; });
     $("#more").innerHTML = rows.length ? '<button id=btnMore>加载更多</button>' : "";
     var bm = $("#btnMore"); if (bm) bm.onclick = function () { S.page++; loadList(false); };
+  }).catch(function (e) {
+    $("#grid").innerHTML = '<p class=err>列表加载失败：' + esc(String((e && e.message) || e).slice(0, 80)) +
+      ' <button class=ghost id=btnRetry>重试</button></p>';
+    var br = $("#btnRetry"); if (br) br.onclick = function () { loadList(true); };
   });
 }
 
@@ -217,9 +226,17 @@ function loadList(reset) {
 function stopPlay() {
   try { if (S.hls) S.hls.destroy(); } catch (e) {}
   S.hls = null;
-  $$("#pStage video, #pStage audio").forEach(function (m) {
-    try { m.pause(); m.removeAttribute("src"); m.load(); m.currentTime = 0; } catch (e) {}
+  var all = $$("#pStage video, #pStage audio");
+  if (S.media && all.indexOf(S.media) < 0) all.push(S.media);
+  var seen = [];
+  all.forEach(function (m) {
+    if (!m || seen.indexOf(m) >= 0) return; seen.push(m);
+    try { m.pause(); } catch (e) {}
+    try { m.removeAttribute("src"); m.src = ""; } catch (e) {}
+    try { m.load(); } catch (e) {}
+    try { m.currentTime = 0; } catch (e) {}
   });
+  S.media = null;
 }
 
 function openDetail(id) {
@@ -230,7 +247,7 @@ function openDetail(id) {
   $("#mask").classList.add("on");
   $("#pTitle").textContent = hit ? hit.name : "#" + id;
   $("#pNote").innerHTML = hit ? esc(String(hit.synopsis || "").slice(0, 160)) : "";
-  $("#pStage").innerHTML = '<span class=spin></span>';
+  $("#pStage").innerHTML = '<div class=stage-loading><span class=spin></span><span>正在解析详情…</span></div>';
   $("#eps").innerHTML = ""; $("#pPos").textContent = ""; $("#selLine").innerHTML = "";
   api("/api/" + S.domain + "/detail", { id: id }).then(function (r) {
     var d = r.data || {};
@@ -293,29 +310,46 @@ function goChap(i, silent) {
   var body = { id: S.curRes, sequence: c.sequence };
   if (S.lines.length) body.linkId = S.lineId;
   if (["fiction", "cartoon", "voice"].indexOf(S.domain) >= 0) body.chapterId = c.id;
-  $("#pNote").textContent = "解析中…";
+  $("#pNote").innerHTML = '<span class=dim>解析中…</span>';
   api("/api/" + S.domain + "/validatePurchase", { id: S.curRes, sequence: c.sequence, chapterId: c.id }).then(function (v) {
     var d = v.data || {};
     $("#pNote").innerHTML = "闸门 <b class=ok>buyStatus=" + d.buyStatus + "</b> · chargeType " + d.chargeType + " · " + esc(v.msg || "");
-    return api("/api/" + S.domain + "/chapterDetail", body);
-  }).then(function (r) {
-    if (r.code !== 200) {
-      var why = r.code === 401
-        ? "取播放地址需要有效身份（目录与章节游客可看，只有这一步服务端硬验 token）。点右上角 KEY 粘贴新的 Authorization。"
-        : r.code === 1403 ? "该线路/资源当前不可播，换一条线路试试（第三方回源线路不吃官方扣费）。"
-        : esc(r.msg || "");
-      $("#pStage").innerHTML = '<p class=err>' + esc(r.code) + " · " + why + "</p>";
-      return;
-    }
-    renderContent(r.data || {}, c);
+    return fetchDetail(body, 0);
   });
+
+  // 单条线路 1403 很常见（第三方回源随时失效）。逐条自动换线，全部失败才报错。
+  var visited = [];
+  function fetchDetail(b, tried) {
+    visited.push(+b.linkId);
+    return api("/api/" + S.domain + "/chapterDetail", b).then(function (r) {
+      if (r.code === 1403 && S.lines.length && tried < S.lines.length) {
+        var next = S.lines.filter(function (l) { return visited.indexOf(+l.id) < 0; })
+                          .sort(function (x, y) { return +x.id - +y.id; })[0];
+        if (next) {
+          b.linkId = +next.id; S.lineId = +next.id;
+          if ($("#selLine")) $("#selLine").value = String(next.id);
+          $("#pNote").innerHTML = '<span class=warn>线路不可用，自动换线中…（第 ' + (tried + 1) + ' 条）</span>';
+          return fetchDetail(b, tried + 1);
+        }
+      }
+      if (r.code !== 200) {
+        var why = r.code === 401
+          ? "取播放地址需要有效身份（目录与章节游客可看，只有这一步服务端硬验 token）。点右上角 KEY 粘贴新的 Authorization。"
+          : r.code === 1403 ? "所有线路都不可播，请到线路下拉手动选择或稍后重试。"
+          : esc(r.msg || "");
+        $("#pStage").innerHTML = '<p class=err>' + esc(r.code) + " · " + why + "</p>";
+        return;
+      }
+      renderContent(r.data || {}, c);
+    });
+  }
 }
 
 function renderContent(d, meta) {
   var c = d.content;
   stopPlay();
   $("#pStage").innerHTML = "";
-  if (c == null || c === "") { $("#pStage").innerHTML = '<p class=err>content 为空</p>'; return; }
+  if (c == null || c === "") { $("#pStage").innerHTML = '<p class=err>content 为空（这一集上游没有正文/地址）</p>'; return; }
   if (typeof c === "string" && c.indexOf(",http") > 0) {        // 漫画：逗号分隔图片
     var us = c.split(",").filter(Boolean);
     $("#pStage").innerHTML = '<div class=pimgs>' + us.map(function (u, i) {
@@ -342,6 +376,7 @@ function renderMedia(url, title) {
   el.controls = true; el.playsInline = true; el.setAttribute("webkit-playsinline", "true");
   if (isAudio) el.style.width = "100%";
   $("#pStage").appendChild(el);
+  S.media = el;
   if (title) $("#pTitle").textContent = title;
 
   if (isM3u8 && window.Hls && Hls.isSupported()) {
@@ -418,13 +453,20 @@ function setVer(v) {
 $$("#segVer button").forEach(function (b) { b.onclick = function () { setVer(+b.dataset.v); }; });
 
 /* ---------- 控件绑定 ---------- */
-$("#btnGo").onclick = function () { S.keyword = $("#kw").value.trim(); S.classifyId = 0; S.channelId = 0; loadList(true); };
+var searching = false;
+$("#btnGo").onclick = function () {
+  if (searching) return;
+  S.keyword = $("#kw").value.trim(); S.classifyId = 0; S.channelId = 0;
+  searching = true; var b = this; var old = b.textContent; b.textContent = "搜索中…"; b.disabled = true;
+  var done = function () { searching = false; b.textContent = old; b.disabled = false; };
+  var p = loadList(true); if (p && p.finally) p.finally(done); else setTimeout(done, 800);
+};
 $("#kw").addEventListener("keydown", function (e) { if (e.key === "Enter") $("#btnGo").click(); });
 $("#btnPrev").onclick = function () { goChap(S.idx - 1); };
 $("#btnNext").onclick = function () { goChap(S.idx + 1); };
 $("#ckAuto").checked = S.auto;
 $("#ckAuto").onchange = function () { S.auto = this.checked; lsSet("lk.auto", this.checked ? "1" : "0"); };
-$("#btnClose").onclick = function () { stopPlay(); $("#pStage").innerHTML = ""; $("#mask").classList.remove("on"); };
+$("#btnClose").onclick = function () { stopPlay(); $("#pStage").innerHTML = ""; $("#mask").classList.remove("on"); closeDrawers(); };
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape" && ($("#tokenBox").classList.contains("on") || $("#apiBox").classList.contains("on"))) { closeDrawers(); return; }
   if (!$("#mask").classList.contains("on")) return;
@@ -452,8 +494,8 @@ function paintToken() {
     ? '<span class=err>当前 token 被服务端拒绝（账号删除或密钥轮换）；目录仍可浏览，播放请粘贴新的。</span>'
     : (S.token ? '<span class=ok>已设置</span>（JWT 无 exp 字段，正常不会到期）' : "未设置：可浏览，取播放地址会被 401");
 }
-function closeDrawers() { $("#tokenBox").classList.remove("on"); $("#apiBox").classList.remove("on"); var d = $("#drawerDim"); if (d) d.classList.remove("on"); }
-function openDrawer(id) { var d = $("#drawerDim"); if (d) d.classList.add("on"); $("#tokenBox").classList.remove("on"); $("#apiBox").classList.remove("on"); $(id).classList.add("on"); }
+function closeDrawers() { $("#tokenBox").classList.remove("on"); $("#apiBox").classList.remove("on"); var d = $("#drawerDim"); if (d) d.classList.remove("on"); document.body.classList.remove("drawer-open"); }
+function openDrawer(id) { var d = $("#drawerDim"); if (d) d.classList.add("on"); $("#tokenBox").classList.remove("on"); $("#apiBox").classList.remove("on"); $(id).classList.add("on"); document.body.classList.add("drawer-open"); }
 $("#btnToken").onclick = function () { if ($("#tokenBox").classList.contains("on")) { closeDrawers(); return; } $("#tokenIn").value = S.token; openDrawer("#tokenBox"); };
 $("#btnSave").onclick = function () {
   S.token = ($("#tokenIn").value || "").replace(/^Bearer\s+/i, "").trim();
