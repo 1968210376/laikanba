@@ -96,7 +96,8 @@ click($$("#domains button")[0]);                       // 短剧
 await waitFor(() => $$("#grid .card").length > 0, 40);
 click($$("#grid .card")[0]);
 chk("章节墙已渲染", await waitFor(() => $$("#eps button").length > 5, 45), $$("#eps button").length + " 集");
-click($$("#eps button")[Math.min(12, $$("#eps button").length - 1)]);
+// 第 4 集起上游返回 1403（账号无会员/金币），首集稳定可播，避免用付费集误判
+click($$("#eps button")[0]);
 chk("闸门 buyStatus=1", await waitFor(() => /buyStatus=1/.test(String($("#pNote").innerHTML) + String($("#pNote").textContent)), 40), String($("#pNote").textContent).slice(0, 40));
 const gotPlayer = await waitFor(() => !!$("#pStage").querySelector("video") || !!$("#pStage").querySelector("audio"), 90, 500);
 chk("播放器已创建", gotPlayer, String($("#pStage").innerHTML).slice(0, 40));
@@ -110,9 +111,9 @@ if (vd) {
   click($("#btnNext"));
   chk("下一集生效", await waitFor(() => $("#pPos").textContent !== p1, 30), p1 + " -> " + $("#pPos").textContent);
   await waitFor(() => /buyStatus=1/.test(String($("#pNote").textContent)), 30);
-  const p2 = $("#pPos").textContent;              // 例如 14 / 81
+  const p2 = $("#pPos").textContent;
   click($("#btnPrev"));
-  chk("上一集回到前一位置", await waitFor(() => $("#pPos").textContent !== p2, 30) && /13 \/ 81/.test($("#pPos").textContent),
+  chk("上一集回到前一位置", await waitFor(() => /^1 \/ /.test(String($("#pPos").textContent).trim()), 30),
       p2 + " -> " + $("#pPos").textContent);
   const v3 = $("#pStage").querySelector("video") || $("#pStage").querySelector("audio");
   if (v3) {

@@ -49,6 +49,7 @@ var S = {
   auto: lsGet("lk.auto") !== "0",
   tokenDead: false,
   eps: [], lines: [], curRes: 0, chaps: [], idx: -1, hls: null, blobs: {}, media: null,
+  entitlement: { vip: false, gold: 0, nonGold: 0 },
 };
 
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -335,11 +336,12 @@ function goChap(i, silent) {
       if (r.code !== 200) {
         var why = r.code === 401
           ? "取播放地址需要有效身份（目录与章节游客可看，只有这一步服务端硬验 token）。点右上角 KEY 粘贴新的 Authorization。"
-          : r.code === 1403 ? (S.lines.length
-              ? "所有线路都不可播，请到线路下拉手动选择或稍后重试。"
-              : "该集观看次数已失效（上游限制，换线路无效）；请换一部资源或稍后再试。")
+          : r.code === 1403 ? "该内容需会员/金币或已被购买，当前账号服务端校验未通过（1403）；换线路无效。点右上角 KEY 换用有会员/金币的 token，或切到纯净版看免费资源。"
           : esc(r.msg || "");
-        $("#pStage").innerHTML = '<p class=err>' + esc(r.code) + " · " + why + "</p>";
+        $("#pStage").innerHTML = '<p class=err>' + esc(r.code) + " · " + why +
+          '</p><p><button class=ghost id=btnErrKey>点此换 KEY</button> <button class=ghost id=btnErrVer>切纯净版</button></p>';
+        var bk = $("#btnErrKey"); if (bk) bk.onclick = function () { $("#tokenIn").value = S.token; openDrawer("#tokenBox"); };
+        var bv = $("#btnErrVer"); if (bv) bv.onclick = function () { setVer(3); $("#btnClose").click(); };
         return;
       }
       renderContent(r.data || {}, c);
@@ -505,7 +507,7 @@ function paintToken() {
   var tip = $("#tokenTip");
   if (tip) tip.innerHTML = S.tokenDead
     ? '<span class=err>当前 token 被服务端拒绝（账号删除或密钥轮换）；目录仍可浏览，播放请粘贴新的。</span>'
-    : (S.token ? '<span class=ok>已设置</span>（JWT 无 exp 字段，正常不会到期）' : "未设置：可浏览，取播放地址会被 401");
+    : (S.token ? '<span class=ok>已设置</span>（JWT 无 exp，正常不会到期）。幸福版会员/金币内容需账号真实权益，点“保存并验证”可查看本账号权益。' : "未设置：可浏览，取播放地址会被 401");
 }
 function closeDrawers() { $("#tokenBox").classList.remove("on"); $("#apiBox").classList.remove("on"); var d = $("#drawerDim"); if (d) d.classList.remove("on"); document.body.classList.remove("drawer-open"); }
 function openDrawer(id) { var d = $("#drawerDim"); if (d) d.classList.add("on"); $("#tokenBox").classList.remove("on"); $("#apiBox").classList.remove("on"); $(id).classList.add("on"); document.body.classList.add("drawer-open"); }
@@ -519,8 +521,14 @@ $("#btnSave").onclick = function () {
   // 用一次真实调用验证新 token，而不是盲信
   api("/api/user/loginInfo", null, "GET").then(function (r) {
     if (r && r.code === 200) {
-      $("#tokenTip").innerHTML = '<span class=ok>已验证</span> · userId ' +
-        ((r.data || {}).id) + " · 金币 " + ((r.data || {}).goldCount) + "（金币为 0 也能播，上游只验登录）";
+      var d = r.data || {};
+      var vip = d.vipStatus === true || d.vipStatus === 1;
+      var gold = +(d.goldCount || 0), nonGold = +(d.nonGoldCount || 0);
+      S.entitlement = { vip: vip, gold: gold, nonGold: nonGold };
+      var weak = !vip && gold === 0 && nonGold === 0;
+      $("#tokenTip").innerHTML = '<span class=ok>已验证</span> · userId ' + d.id +
+        ' · ' + (vip ? '会员' : '非会员') + ' · 金币 ' + gold + ' · 非金币 ' + nonGold +
+        (weak ? '<br><span class=err>该账号无会员/金币：幸福版的会员/金币内容会被服务端拒绝播放（1403）。请换用有权益的账号 token，或切到纯净版看免费资源。</span>' : '');
     } else {
       S.tokenDead = true; paintToken();
       $("#tokenTip").innerHTML = '<span class=err>该 token 仍被拒（code ' + (r && r.code) + "）</span>";

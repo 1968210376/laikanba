@@ -58,8 +58,8 @@
 <div class=drawer id=tokenBox>
   <button class=dclose id=btnTokenClose title=关闭>&times;</button>
   <h4>登录态</h4>
-  <p><b>目录/频道/章节游客就能看</b>，只有取播放地址（chapterDetail）需要身份；
-     JWT 里没有 exp，正常不会到期。留空即真·游客模式。</p>
+  <p><b>目录/频道/章节游客就能看</b>，只有取播放地址（chapterDetail）需要身份。<br>
+     <b>幸福版的会员/金币内容由服务端校验购买</b>：请粘贴你自己账号的 Authorization（该账号需有会员或金币），否则付费内容会返回 1403。JWT 无 exp，正常不会到期；留空即真·游客模式。</p>
   <textarea id=tokenIn rows=5 spellcheck=false placeholder=粘贴抓包的 Authorization（不带 Bearer）></textarea>
   <div><button id=btnSave>保存并验证</button><button class=ghost id=btnRestore>用内建 token</button><button class=ghost id=btnClr>游客模式</button></div>
   <p id=tokenTip></p>
