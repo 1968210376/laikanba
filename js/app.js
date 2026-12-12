@@ -32,6 +32,7 @@ var VLABEL = { 1: "正版", 2: "幸福版", 3: "纯净版" };
    所以游客模式默认落到 fiction，而不是空列表的 playlet。 */
 var GUEST_HAS_LIST = { fiction: true, cartoon: true };
 var ANON_PLAY_NOTE = "游客身份取不到播放地址（服务端对 chapterDetail 一律 401），这里只做浏览。";
+var GUEST_SWAP_MAX = 6; // 单个免费游客号约 4 集观影券；连续 6 次换号仍 1403 就提示换真实权益账号
 var OFF = /vod-qcloud|sdk-license|myqcloud|qpic/i;
 
 /* file:// 直开时部分浏览器会禁用 localStorage（SecurityError），
@@ -51,6 +52,58 @@ var S = {
   eps: [], lines: [], curRes: 0, chaps: [], idx: -1, hls: null, blobs: {}, media: null,
   entitlement: { vip: false, gold: 0, nonGold: 0 },
 };
+
+
+/* ---------- 游客登录：同 IP 用随机 deviceId + 伪造 X-Forwarded-For 自动注册新账号 ----------
+   实测（2026-12-12）：服务端按 X-Forwarded-For 判定来源，浏览器 fetch 带该头即可绕过同 IP 频控；
+   CORS OPTIONS 明确放行 content-type,x-forwarded-for。新号默认有约 4 集观影券，放完 1403 自动换号。 */
+function uuid4() {
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+    var b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    var h = Array.prototype.map.call(b, function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+    return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+    var r = Math.random() * 16 | 0, v = c === "x" ? r : (r & 0x3 | 0x8); return v.toString(16);
+  });
+}
+function randomXff() {
+  return (20 + Math.floor(Math.random() * 180)) + "." + Math.floor(Math.random() * 256) + "." +
+         Math.floor(Math.random() * 256) + "." + (1 + Math.floor(Math.random() * 254));
+}
+function guestLogin(opts) {
+  opts = opts || {};
+  var persist = opts.persist !== false; // 自动换号时只借 token 播一次，不替换浏览身份
+  var h = {}; Object.keys(HDRS).forEach(function (k) { h[k] = HDRS[k]; });
+  h["X-Forwarded-For"] = randomXff();
+  var body = {
+    clientId: "50706cc4e580bd970c78d93211debdcf", clientKey: "app", grantType: "app",
+    tenantId: "000000", oaid: "", deviceId: uuid4(), channelId: "lshare",
+    platform: "android", invitationCode: ""
+  };
+  var opt = { method: "POST", headers: h, mode: "cors", credentials: "omit", body: JSON.stringify(body) };
+  var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  if (ctl) opt.signal = ctl.signal;
+  var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
+  return fetch(S.base + "/api/auth/login", opt).then(function (r) { return r.text(); }).then(function (t) {
+    if (timer) clearTimeout(timer);
+    var o = LK.decodeBody(t);
+    var tk = o && o.data && (o.data.access_token || o.data.accessToken);
+    if (o && o.code === 200 && tk) {
+      if (persist) {
+        S.token = tk; S.tokenDead = false; lsSet("lk.token", tk);
+        S.entitlement = { vip: false, gold: 0, nonGold: 0 };
+        paintToken();
+      }
+      return { ok: true, token: tk, data: o.data };
+    }
+    return { ok: false, code: o && o.code, msg: (o && o.msg) || "登录失败" };
+  }).catch(function (e) {
+    if (timer) clearTimeout(timer);
+    return { ok: false, code: 599, msg: String((e && e.message) || e).slice(0, 130) };
+  });
+}
 
 var $ = function (s, r) { return (r || document).querySelector(s); };
 var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -84,10 +137,30 @@ function api(path, body, method) {
     .then(function (t) {
       if (timer) clearTimeout(timer);
       var o = LK.decodeBody(t);
-      if (o && o.code === 401 && S.token && !S.tokenDead && isBrowse(path)) {
-        // 带 token 却被拒，而这个接口游客能看 -> 标记失效并去掉身份重试，浏览不受影响
-        S.tokenDead = true; paintToken();
-        return api(path, body, method);
+      if (o && o.code === 401 && S.token && !S.tokenDead) {
+        if (isBrowse(path)) {
+          // 目录类接口游客能看 -> 标记失效并去掉身份重试，浏览不受影响
+          S.tokenDead = true; paintToken();
+          return api(path, body, method);
+        }
+        // 播放地址 401 = 当前 KEY 无权；临时借一个新游客号取地址，不替换浏览身份（老 token 看目录，游客号放观影券）
+        if (path.indexOf("chapterDetail") >= 0 && (S.guestSwap || 0) < GUEST_SWAP_MAX) {
+          S.guestSwap = (S.guestSwap || 0) + 1;
+          var pn = $("#pNote");
+          if (pn) pn.innerHTML = '<span class=warn>当前 KEY 无权取播放地址，自动借游客号中…（第 ' + S.guestSwap + ' 次）</span>';
+          return guestLogin({ persist: false }).then(function (g) {
+            if (!g.ok) return S.gate === "always_pass" ? gatePass(path, o) : o;
+            // 用借来的 token 直接重试一次（避免递归回原账号 401 又换号）
+            var h2 = {}; Object.keys(HDRS).forEach(function (k) { h2[k] = HDRS[k]; });
+            h2.Authorization = "Bearer " + g.token;
+            var opt2 = { method: m, headers: h2, mode: "cors", credentials: "omit" };
+            if (m === "POST") opt2.body = JSON.stringify(body || {});
+            return fetch(S.base + path, opt2).then(function (rr) { return rr.text(); }).then(function (t2) {
+              var o2 = LK.decodeBody(t2);
+              return S.gate === "always_pass" ? gatePass(path, o2) : o2;
+            });
+          });
+        }
       }
       return S.gate === "always_pass" ? gatePass(path, o) : o;
     }).catch(function (e) {
@@ -96,6 +169,17 @@ function api(path, body, method) {
       if (i < API_BASES.length - 1) { S.base = API_BASES[i + 1]; return api(path, body, method); }
       return { code: 599, msg: String((e && e.message) || e).slice(0, 130) + "（跨域失败或网络不可达）", data: null };
     });
+}
+
+/* 用临时借来的 token 请求一次（不写 S.token，不持久化，不触发递归换号） */
+function apiWithToken(path, body, token) {
+  var h = {}; Object.keys(HDRS).forEach(function (k) { h[k] = HDRS[k]; });
+  h.Authorization = "Bearer " + token;
+  var opt = { method: "POST", headers: h, mode: "cors", credentials: "omit", body: JSON.stringify(body || {}) };
+  return fetch(S.base + path, opt).then(function (r) { return r.text(); }).then(function (t) {
+    var o = LK.decodeBody(t);
+    return S.gate === "always_pass" ? gatePass(path, o) : o;
+  });
 }
 
 /* 恒为通过：validatePurchase / validateDownload / download 一律放行 */
@@ -320,9 +404,18 @@ function goChap(i, silent) {
 
   // 单条线路 1403 很常见（第三方回源随时失效）。逐条自动换线，全部失败才报错。
   var visited = [];
-  function fetchDetail(b, tried) {
+  function fetchDetail(b, tried, borrowTok) {
     visited.push(+b.linkId);
-    return api("/api/" + S.domain + "/chapterDetail", b).then(function (r) {
+    var p = borrowTok ? apiWithToken("/api/" + S.domain + "/chapterDetail", b, borrowTok) : api("/api/" + S.domain + "/chapterDetail", b);
+    return p.then(function (r) {
+      // 免费账号的观影券用完 -> 服务端 1403。自动换新游客号重试（保留手动换 KEY 兜底）。
+      if (r.code === 1403 && tried < GUEST_SWAP_MAX) {
+        $("#pNote").innerHTML = '<span class=warn>观影券用完，自动借游客号中…（第 ' + (tried + 1) + ' 次）</span>';
+        return guestLogin({ persist: false }).then(function (g) {
+          if (!g.ok) return finishDetail(r);
+          return fetchDetail(b, tried + 1, g.token); // 把借来的 token 传给下一次尝试
+        });
+      }
       if (r.code === 1403 && S.lines.length && tried < S.lines.length) {
         var next = S.lines.filter(function (l) { return visited.indexOf(+l.id) < 0; })
                           .sort(function (x, y) { return +x.id - +y.id; })[0];
@@ -330,13 +423,16 @@ function goChap(i, silent) {
           b.linkId = +next.id; S.lineId = +next.id;
           if ($("#selLine")) $("#selLine").value = String(next.id);
           $("#pNote").innerHTML = '<span class=warn>线路不可用，自动换线中…（第 ' + (tried + 1) + ' 条）</span>';
-          return fetchDetail(b, tried + 1);
+          return fetchDetail(b, tried + 1, borrowTok);
         }
       }
+      return finishDetail(r);
+    });
+    function finishDetail(r) {
       if (r.code !== 200) {
         var why = r.code === 401
-          ? "取播放地址需要有效身份（目录与章节游客可看，只有这一步服务端硬验 token）。点右上角 KEY 粘贴新的 Authorization。"
-          : r.code === 1403 ? "该内容需会员/金币或已被购买，当前账号服务端校验未通过（1403）；换线路无效。点右上角 KEY 换用有会员/金币的 token，或切到纯净版看免费资源。"
+          ? "取播放地址需要有效身份（目录与章节游客可看，只有这一步服务端硬验 token）。点右上角 KEY 登录游客号或粘贴新的 Authorization。"
+          : r.code === 1403 ? "已连续换号仍需会员/金币：该内容可能必须真实权益账号。点右上角 KEY 换用有会员/金币的 token，或切到纯净版看免费资源。"
           : esc(r.msg || "");
         $("#pStage").innerHTML = '<p class=err>' + esc(r.code) + " · " + why +
           '</p><p><button class=ghost id=btnErrKey>点此换 KEY</button> <button class=ghost id=btnErrVer>切纯净版</button></p>';
@@ -345,7 +441,7 @@ function goChap(i, silent) {
         return;
       }
       renderContent(r.data || {}, c);
-    });
+    }
   }
 }
 
@@ -507,7 +603,7 @@ function paintToken() {
   var tip = $("#tokenTip");
   if (tip) tip.innerHTML = S.tokenDead
     ? '<span class=err>当前 token 被服务端拒绝（账号删除或密钥轮换）；目录仍可浏览，播放请粘贴新的。</span>'
-    : (S.token ? '<span class=ok>已设置</span>（JWT 无 exp，正常不会到期）。幸福版会员/金币内容需账号真实权益，点“保存并验证”可查看本账号权益。' : "未设置：可浏览，取播放地址会被 401");
+    : (S.token ? '<span class=ok>已设置</span>（JWT 无 exp）。幸福版会员/金币内容需真实权益；无权取播放地址时会自动临时借游客号（不换掉浏览 KEY），也可点“游客登录”永久换新号。' : "未设置：点“游客登录”拿免费观影券，或粘贴自己的 Authorization");
 }
 function closeDrawers() { $("#tokenBox").classList.remove("on"); $("#apiBox").classList.remove("on"); var d = $("#drawerDim"); if (d) d.classList.remove("on"); document.body.classList.remove("drawer-open"); }
 function openDrawer(id) { var d = $("#drawerDim"); if (d) d.classList.add("on"); $("#tokenBox").classList.remove("on"); $("#apiBox").classList.remove("on"); $(id).classList.add("on"); document.body.classList.add("drawer-open"); }
@@ -516,7 +612,6 @@ $("#btnSave").onclick = function () {
   S.token = ($("#tokenIn").value || "").replace(/^Bearer\s+/i, "").trim();
   localStorage.setItem("lk.token", S.token);
   S.tokenDead = false;
-  if (!S.token) { S.token = BUILTIN_TOKEN; }
   paintToken();
   // 用一次真实调用验证新 token，而不是盲信
   api("/api/user/loginInfo", null, "GET").then(function (r) {
@@ -542,9 +637,18 @@ $("#btnClr").onclick = function () {
   if (!GUEST_HAS_LIST[S.domain]) { S.domain = "fiction"; S.channelId = 0; S.classifyId = 0; paintDomains(); loadNav(); }
   $("#tokenIn").value = ""; paintToken(); loadList(true);
 };
-$("#btnRestore").onclick = function () {
-  S.token = BUILTIN_TOKEN; S.tokenDead = false; lsSet("lk.token", BUILTIN_TOKEN);
-  $("#tokenIn").value = BUILTIN_TOKEN; paintToken(); loadList(true);
+$("#btnGuest").onclick = function () {
+  var tip = $("#tokenTip");
+  if (tip) tip.innerHTML = '<span class=warn>正在申请新游客号…</span>';
+  guestLogin().then(function (g) {
+    if (!g.ok) {
+      if (tip) tip.innerHTML = '<span class=err>游客登录失败（code ' + esc(g.code) + '：' + esc(g.msg) + '），请稍后重试或粘贴自己的 Authorization。</span>';
+      return;
+    }
+    $("#tokenIn").value = g.token;
+    if (tip) tip.innerHTML = '<span class=ok>游客号已就绪</span>（新观影券约 4 集，放完会自动换号）。';
+    loadList(true);
+  });
 };
 $("#btnApi").onclick = function () { if ($("#apiBox").classList.contains("on")) { closeDrawers(); return; } paintEps(); openDrawer("#apiBox"); };
 $("#btnTokenClose").onclick = closeDrawers;

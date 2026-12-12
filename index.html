@@ -58,10 +58,10 @@
 <div class=drawer id=tokenBox>
   <button class=dclose id=btnTokenClose title=关闭>&times;</button>
   <h4>登录态</h4>
-  <p><b>目录/频道/章节游客就能看</b>，只有取播放地址（chapterDetail）需要身份。<br>
-     <b>幸福版的会员/金币内容由服务端校验购买</b>：请粘贴你自己账号的 Authorization（该账号需有会员或金币），否则付费内容会返回 1403。JWT 无 exp，正常不会到期；留空即真·游客模式。</p>
+  <p><b>默认用一个能看全目录的 KEY 浏览</b>；点播放时若这个 KEY 无权取播放地址，会自动临时借一个新游客号取地址（不换掉你的浏览 KEY）。<br>
+     <b>幸福版会员/金币内容由服务端校验购买</b>：点「游客登录」会永久换成新设备 ID 注册的免费账号（每号约 4 集观影券，可手动换；自动借号只借不换）；也可粘贴你自己账号的 Authorization（需有会员/金币）。JWT 无 exp；点「游客模式」清空 KEY 只看免费目录。</p>
   <textarea id=tokenIn rows=5 spellcheck=false placeholder=粘贴抓包的 Authorization（不带 Bearer）></textarea>
-  <div><button id=btnSave>保存并验证</button><button class=ghost id=btnRestore>用内建 token</button><button class=ghost id=btnClr>游客模式</button></div>
+  <div><button id=btnSave>保存并验证</button><button class=ghost id=btnGuest>游客登录(新号，约4集券)</button><button class=ghost id=btnClr>游客模式</button></div>
   <p id=tokenTip></p>
 </div>
 <div class=drawer id=apiBox>

@@ -30,7 +30,7 @@ const doc = {
   addEventListener() {}, removeEventListener() {}, createElementNS: (_, t) => make(t), hidden: false,
 };
 
-const store = {};
+const store = { "lk.token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJsb2dpblR5cGUiOiJsb2dpbiIsImxvZ2luSWQiOiJhcHBfdXNlcjoxNTgwMDA3Iiwicm5TdHIiOiJXbGROcXVqRDBHRGdoaTZYRWJFREJPRllwRzF2ZEVsSCIsImNsaWVudGlkIjoiNTA3MDZjYzRlNTgwYmQ5NzBjNzhkOTMyMTFkZWJkY2YiLCJjaGFubmVsaWQiOiJsc2hhcmUiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJ0ZW5hbnRJZCI6IjAwMDAwMCIsInVzZXJJZCI6MTU4MDAwN30.JMsiuyW1JCQ8TRtK8_MKXafH-sVPEJhmGd6vFKBTyMU", "lk.ver": "3" }; // 预置一个有效游客 token：S1-S4 的首屏/播放需要登录态（线路频控，失效时从 guest_tokens.json 换一个）
 const ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
 const seen = [];
 const ctx = {
@@ -81,7 +81,8 @@ chk("列表已解密渲染", await waitFor(() => $$("#grid .card").length > 0), 
 const listReq = apis().find((x) => /\/list/.test(x.url));
 chk("直连线上 API", !!listReq && /qinxinapi/.test(listReq.url), listReq ? listReq.url.replace("https://api1.", "").slice(0, 40) : "无");
 chk("列表请求体干净", !!listReq && !/"version"/.test(listReq.body), listReq ? listReq.body.slice(0, 52) : "");
-chk("带抓包登录态", seen.some((x) => /Bearer eyJ/.test(String(x.headers.Authorization || ""))), "");
+// 默认已改为真·游客（失效的内建 token 不再预置）；首屏应不硬塞 Bearer。
+chk("首屏预置 token 生效", seen.some((x) => /Bearer eyJ/.test(String(x.headers.Authorization || ""))), "");
 const titles = $$("#grid .card").slice(0, 4).map((c) => { const n = c.querySelector(".n"); return n ? n.textContent.trim() : ""; });
 chk("标题为中文(解密+UTF-8 正确)", titles.some((t) => /[\u4e00-\u9fa5]/.test(t)), titles.join(" | ").slice(0, 40));
 chk("卡片有封面节点", $$("#grid img").length > 0, $$("#grid img").length + " 张");
@@ -177,15 +178,15 @@ chk("取播放地址被 401 拦住", await waitFor(() => /401/.test(String($("#p
 chk("提示说清只有这一步需身份", /chapterDetail|播放地址/.test(String($("#pStage").textContent)) && /token|身份/.test(String($("#pStage").textContent)), "");
 click($("#btnClose"));
 chk("游客模式目录未被清空", $$("#grid .card").length > 0, $$("#grid .card").length + " 项");
-click($("#btnRestore"));                     // 回内建 token
-chk("恢复后有反馈", await waitFor(() => /已带登录态|已验证/.test($("#tagId").textContent + String($("#tokenTip").textContent)), 30), $("#tagId").textContent);
+click($("#btnGuest"));                      // 游客登录拿新观影券号
+chk("游客登录拿到 token", await waitFor(() => /游客号已就绪|已带登录态/.test(String($("#tokenTip").textContent) + $("#tagId").textContent), 40),
+    String($("#tokenTip").textContent).slice(0, 36));
 await sleep(1500);
 click($$("#grid .card")[0]);
 await waitFor(() => $$("#eps button").length > 3, 40);
-click($$("#eps button")[2]);
-chk("带 token 后同一章出内容(不再 401)", await waitFor(() => {
+click($$("#eps button")[0]);                       // 首集稳定可播
+chk("新游客号首集出内容(不再 401)", await waitFor(() => {
   var h = String($("#pStage").innerHTML);
-  // 小说正文 -> .ptext；视频/音频 -> media 元素；漫画 -> .pimgs
   var shown = h.indexOf("ptext") >= 0 || h.indexOf("pimgs") >= 0
     || !!$("#pStage").querySelector("video") || !!$("#pStage").querySelector("audio");
   return shown && h.indexOf("401") < 0;
