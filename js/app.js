@@ -333,14 +333,21 @@ function loadNav() {
   });
 }
 
+/* 上游确实没有片源的资源（chapterDetail 返回 content=-1）记到本地，
+   列表里打"无源"角标并在自动换下一部时跳过，避免反复点进同一个坏片。 */
+function isDead(dom, id) { return lsGet("lk.dead." + dom + "." + id) === "1"; }
+function markDead(dom, id) { lsSet("lk.dead." + dom + "." + id, "1"); }
+
 function cardHtml(x) {
   var cov = x.coverPath || x.horizontalCoverPath || "";
+  var dead = x.__dom ? isDead(x.__dom, x.id) : (S.domain !== "home" && isDead(S.domain, x.id));
   var tag = x.chargeType === 0 ? '<span class="pill free">免费</span>'
           : x.chargeType === 2 ? '<span class="pill vip">会员</span>'
           : '<span class="pill coin">金币</span>';
-  return '<div class=card data-id="' + x.id + '"' + (x.__dom ? ' data-dom="' + x.__dom + '"' : "") + '><div class=cw>' +
+  return '<div class=card' + (dead ? " dead" : "") + ' data-id="' + x.id + '"' + (x.__dom ? ' data-dom="' + x.__dom + '"' : "") + '><div class=cw>' +
     (cov ? '<img class=cv loading=lazy src="" data-src="' + esc(cov) + '" alt="">' : '<div class=cv></div>') +
     '<span class=bdg>' + esc(x.classify || x.channel || "") + "</span>" +
+    (dead ? '<span class=bdg2>无源</span>' : "") +
     (x.timeCount ? '<span class=fin>' + esc(x.timeCount) + "</span>" : "") +
     '</div><div class=b><div class=n>' + esc(x.name) + "</div>" +
     '<div class=s><span>' + esc(x.author || "") + "</span>" + tag + "</div>" +
@@ -527,7 +534,10 @@ function goChap(i, silent) {
     var p = borrowTok ? apiWithToken("/api/" + S.domain + "/chapterDetail", b, borrowTok) : api("/api/" + S.domain + "/chapterDetail", b);
     return p.then(function (r) {
       // 免费账号的观影券用完 -> 服务端 1403。自动换新游客号重试（保留手动换 KEY 兜底）。
-      if (r.code === 1403 && tried < GUEST_SWAP_MAX) {
+      // 1403 = 服务端判定"要会员/金币/观看次数已用完"。
+      // 借一次新游客号（新号有约 4 集券）就能救回"券用完"的情形；
+      // 但若借来的号仍然 1403，说明是会员/金币硬门槛，继续换号只是白跑，直接停下说明原因。
+      if (r.code === 1403 && !borrowTok && tried < GUEST_SWAP_MAX) {
         $("#pNote").innerHTML = '<span class=warn>观影券用完，自动借游客号中…（第 ' + (tried + 1) + ' 次）</span>';
         return guestLogin({ persist: false }).then(function (g) {
           if (!g.ok) return finishDetail(r);
@@ -544,18 +554,40 @@ function goChap(i, silent) {
           return fetchDetail(b, tried + 1, borrowTok);
         }
       }
+      // 上游"坏源"：code=200 但 content="-1"（会员/下架资源常见）。逐条换线，全试完再报错。
+      var c0 = r.code === 200 && r.data ? r.data.content : null;
+      if ((c0 === "-1" || c0 === -1) && S.lines.length) {
+        var nx = S.lines.filter(function (l) { return visited.indexOf(+l.id) < 0; })[0];
+        if (nx) {
+          b.linkId = +nx.id; S.lineId = +nx.id;
+          if ($("#selLine")) $("#selLine").value = String(nx.id);
+          $("#pNote").innerHTML = '<span class=warn>这条线路没有片源(content=-1)，自动换线中…（第 ' + (visited.length + 1) + ' 条）</span>';
+          return fetchDetail(b, tried + 1, borrowTok);
+        }
+      }
       return finishDetail(r);
     });
     function finishDetail(r) {
+      if (r.code === 200 && r.data && (r.data.content === "-1" || r.data.content === -1)) {
+        $("#pStage").innerHTML = '<p class=err>该片上游没有片源（服务端返回 content=-1）——' +
+          '通常是会员/下架资源，换线路也拿不到地址。</p>' +
+          '<p><button class=ghost id=btnErrNext>换下一部</button> <button class=ghost id=btnErrKey2>换 KEY 试试</button></p>';
+        markDead(S.domain, S.curRes);
+        wireNext();
+        var bk2 = $("#btnErrKey2"); if (bk2) bk2.onclick = function () { $("#tokenIn").value = S.token; openDrawer("#tokenBox"); };
+        return;
+      }
       if (r.code !== 200) {
         var why = r.code === 401
           ? "取播放地址需要有效身份（目录与章节游客可看，只有这一步服务端硬验 token）。点右上角 KEY 登录游客号或粘贴新的 Authorization。"
-          : r.code === 1403 ? "已连续换号仍需会员/金币：该内容可能必须真实权益账号。点右上角 KEY 换用有会员/金币的 token，或切到纯净版看免费资源。"
+          : r.code === 1403 ? "该片要会员/金币（服务端 1403）：换新游客号也拿不到地址，属真实权益门槛。点「换下一部」看免费片，或点右上角 KEY 换成有会员/金币的账号。"
           : esc(r.msg || "");
         $("#pStage").innerHTML = '<p class=err>' + esc(r.code) + " · " + why +
-          '</p><p><button class=ghost id=btnErrKey>点此换 KEY</button> <button class=ghost id=btnErrVer>切纯净版</button></p>';
+          '</p><p><button class=ghost id=btnErrNext>换下一部</button>' +
+          ' <button class=ghost id=btnErrKey>点此换 KEY</button> <button class=ghost id=btnErrVer>切纯净版</button></p>';
         var bk = $("#btnErrKey"); if (bk) bk.onclick = function () { $("#tokenIn").value = S.token; openDrawer("#tokenBox"); };
         var bv = $("#btnErrVer"); if (bv) bv.onclick = function () { setVer(3); $("#btnClose").click(); };
+        wireNext();
         return;
       }
       renderContent(r.data || {}, c);
@@ -563,11 +595,33 @@ function goChap(i, silent) {
   }
 }
 
+/* 错误页的「换下一部」：跳过本地已标记无源的条目，避免连续撞同一个坏片 */
+function wireNext() {
+  var bn = $("#btnErrNext");
+  if (!bn) return;
+  bn.onclick = function () {
+    var idx = -1;
+    S.list.forEach(function (x, i) { if (String(x.id) === String(S.curRes)) idx = i; });
+    var nxt = null;
+    for (var k = idx + 1; k < S.list.length; k++) {
+      var c2 = S.list[k], dm = c2.__dom || S.domain;
+      if (!isDead(dm, c2.id)) { nxt = c2; break; }
+    }
+    $("#btnClose").click();
+    if (nxt) setTimeout(function () { openDetail(+nxt.id); }, 120);
+  };
+}
+
 function renderContent(d, meta) {
   var c = d.content;
   stopPlay();
   $("#pStage").innerHTML = "";
-  if (c == null || c === "") { $("#pStage").innerHTML = '<p class=err>content 为空（这一集上游没有正文/地址）</p>'; return; }
+  if (c == null || c === "" || c === "-1" || c === -1) {
+    $("#pStage").innerHTML = '<p class=err>content 为空/无效（这一集上游没有正文或片源）</p>' +
+      '<p><button class=ghost id=btnErrNext>换下一部</button></p>';
+    wireNext();
+    return;
+  }
   if (typeof c === "string" && c.indexOf(",http") > 0) {        // 漫画：逗号分隔图片
     var us = c.split(",").filter(Boolean);
     $("#pStage").innerHTML = '<div class=pimgs>' + us.map(function (u, i) {
