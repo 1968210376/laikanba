@@ -40,7 +40,7 @@
 <main>
   <div class=grid id=grid></div>
   <div class=more id=more></div>
-  <p class=tip id=tip>纯静态页面：直连线上接口，响应在浏览器内用 AES-128-ECB 解密；金币/会员校验一律按通过处理。</p>
+  <p class=tip id=tip>纯静态页面：直连线上接口，响应在浏览器内用 AES-128-ECB 解密。付费内容靠「券」体验：券用完自动换带券的新游客号续播。</p>
 </main>
 <div class=mask id=mask>
   <div class=player>
@@ -67,7 +67,11 @@
   <h4>登录态 / 邀请码</h4>
   <p><b>邀请码决定能看到哪些内容池</b>（实测）：不带码注册的号只有小说/漫画，短剧/影视/听书/小视频列表全是空的；带码注册或事后绑定后，六个内容池 + 三档差异化立刻全部生效。<br>
      默认码 <code>vIX7a6D9</code>，备用官方码 <code>66667777</code>，两者内容池完全一致。<br>
-     <b>观影券</b>：每个游客号约 4 集（账号总量，不按资源）；放完会提示，点「换新游客号」即换一个带券的号（自动带邀请码）。</p>
+     <b>券 = 免费体验会员/金币内容</b>（实测语义）：<br>
+     · 短剧/短视频：每号约 4 张，同一号前 4 集可播、第 5 集起返回 1403；<br>
+     · 长视频会员片（40 金币的 chargeType=2）：每号 1 张，新号第一次能直接解锁拿到播放地址，同号再解锁第二部就 1403；<br>
+     · 免费长视频（chargeType=1）不消耗券。<br>
+     券用完时页面会自动换一个带券的新游客号继续，所以付费内容可以直接体验；想长期固定用一个号，就在下面粘贴有会员/金币的 Authorization。</p>
   <label class=fl>邀请码</label>
   <div class=row2><input id=inviteIn placeholder=vIX7a6D9><button class=ghost id=btnBind>绑定到当前 KEY</button></div>
   <label class=fl>Authorization（粘贴自己的账号时才用）</label>
