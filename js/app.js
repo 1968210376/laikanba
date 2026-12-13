@@ -920,8 +920,17 @@ function doCall() {
   api(p, m === "GET" ? null : b, m).then(function (r) { $("#callOut").textContent = JSON.stringify(r, null, 1).slice(0, 20000); });
 }
 
+/* 首屏默认值迁移：老访客的 localStorage 里可能留着 lk.ver=2 或别的域，
+   而现在的默认体验是「纯净版 · 影视」。用 lk.pref 记一次迁移，只强制一次，之后尊重用户手动选择。 */
+function applyFirstRunDefault() {
+  if (lsGet("lk.pref") === "1") return;
+  lsSet("lk.ver", "3"); lsSet("lk.dom", "video"); lsSet("lk.pref", "1");
+  S.ver = 3; S.domain = "video";
+}
+
 /* ---------- 启动 ---------- */
 function boot() {
+  applyFirstRunDefault();
   if (!S.ver) S.ver = 3;   // 默认纯净版：短剧/影视/小说/听书/漫画五池都有内容
   paintVer(); paintDomains(); paintToken();
   $("#tagGate").textContent = S.gate === "always_pass" ? "校验 恒为通过" : "校验 透传";
