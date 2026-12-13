@@ -231,5 +231,26 @@ chk("长按手势已接到媒体节点", /wireMediaGestures\(el\)/.test(appSrc),
 chk("F 全屏逻辑存在", /requestFullscreen|webkitEnterFullscreen/.test(appSrc), "");
 chk("输入框不抢快捷键", /tag === "input"/.test(appSrc), "");
 
+console.log("== [S8] 分页控件（上一页/下一页） ==");
+chk("分页按钮 id 不与播放器冲突", !/id=btnPrev'/.test(appSrc) && !/id=btnNext'/.test(appSrc), "分页用 btnPgPrev/btnPgNext");
+chk("分页按钮已渲染", await waitFor(() => !!doc.getElementById("btnPgNext"), 40),
+    (doc.getElementById("more") || {}).textContent?.trim().slice(0, 24) || "");
+chk("显示当前页码", /第\s*1(\s*\/\s*\d+)?\s*页/.test((doc.getElementById("more") || {}).textContent || ""),
+    ((doc.getElementById("more") || {}).textContent || "").trim().slice(0, 16));
+const pgPrev = doc.getElementById("btnPgPrev");
+chk("第 1 页时上一页禁用", !!(pgPrev && pgPrev.disabled), pgPrev ? String(pgPrev.disabled) : "无按钮");
+const before = $$("#grid .card").length;
+click(doc.getElementById("btnPgNext"));
+chk("点下一页重发 page=2", await waitFor(() => apis().some((x) => /\/list/.test(x.url) && /"page":2/.test(x.body)), 45),
+    (apis().filter((x) => /\/list/.test(x.url)).pop() || {}).body?.slice(0, 44) || "");
+await sleep(1200);
+chk("第 2 页列表已重渲染", $$("#grid .card").length > 0 && $$("#grid .card").length <= 24,
+    before + " -> " + $$("#grid .card").length + " 项");
+chk("页码跟随到 2", /第\s*2(\s*\/\s*\d+)?\s*页/.test((doc.getElementById("more") || {}).textContent || ""),
+    ((doc.getElementById("more") || {}).textContent || "").trim().slice(0, 16));
+chk("第 2 页上一页可用", !!(doc.getElementById("btnPgPrev") && !doc.getElementById("btnPgPrev").disabled), "");
+click(doc.getElementById("btnPgPrev"));
+chk("点上一页回到 page=1", await waitFor(() => apis().some((x) => /\/list/.test(x.url) && /"page":1/.test(x.body)), 45), "");
+
 console.log("\n静态站测试: %d 通过 / %d 失败", pass, fail);
 process.exit(fail ? 1 : 0);
