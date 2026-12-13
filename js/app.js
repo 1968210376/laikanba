@@ -14,32 +14,49 @@ var HDRS = {
   version: "392",
   platform: "android"
 };
-// 抓包得到的可用登录态：付费内容必须带 token（上游只验登录，不验金币/会员）
-var BUILTIN_TOKEN = "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9." +
-  "eyJsb2dpblR5cGUiOiJsb2dpbiIsImxvZ2luSWQiOiJhcHBfdXNlcjoxNTgwMDA3Iiwicm5TdHIiOiJXbGROcXVqRDBHRGdoaTZYRWJFREJPRllwRzF2ZEVsSCIsImNsaWVudGlkIjoiNTA3MDZjYzRlNTgwYmQ5NzBjNzhkOTMyMTFkZWJkY2YiLCJjaGFubmVsaWQiOiJsc2hhcmUiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJ0ZW5hbnRJZCI6IjAwMDAwMCIsInVzZXJJZCI6MTU4MDAwN30." +
-  "JMsiuyW1JCQ8TRtK8_MKXafH-sVPEJhmGd6vFKBTyMU";
+/* 邀请码 = 内容池开关（实测，不是本地伪造）：
+   游客号注册时 parentId=0，短剧/影视/听书/小视频列表全空，只有小说/漫画；
+   带 invitationCode 注册或事后 POST /api/user/bindParent{inviteCode} 绑定父账号后，
+   loginInfo.parentId 变成父账号 id，六个内容池 + 三档差异化立刻全部生效。
+   两个官方码实测等价（三档内容池完全一致），各绑 5~8 次无频控：
+     vIX7a6D9 → parentId 1580007
+     66667777 → parentId 423523
+   邀请码只在注册那一次用；账号已绑过再绑会 500「已绑定过上级」。 */
+var INVITE_CODES = [["vIX7a6D9", "vIX7a6D9（parent 1580007）"], ["66667777", "66667777（parent 423523）"]];
+var DEFAULT_INVITE = "vIX7a6D9";
 
 var DOMAINS = [["playlet", "短剧"], ["video", "影视"], ["fiction", "小说"],
                ["voice", "听书"], ["cartoon", "漫画"], ["vlog", "小视频"]];
+/* 首页推荐流：像视频网站首页那样把各内容池的最新一批混排，
+   每次进入/换一批都换随机批次，解决"内容永远一样"的观感。 */
+var FEED_DOMAINS = ["playlet", "video", "fiction", "voice", "cartoon", "vlog"];
 var PIRATE_OF = { pageNovel: "novelPirate", pageVideo: "videoPirate", pagePlaylet: "playletPirate",
                   pageCartoon: "cartoonPirate", pageVoice: "voicePirate", pageActivity: "activityPirate" };
 var VLABEL = { 1: "正版", 2: "幸福版", 3: "纯净版" };
-/* 当前服务端已不再按 showVersion 过滤内容池（实测全新游客/老token三档 list 完全相同），
-   所以这里按原版实测记录做前端档位可见性过滤，恢复"切档切内容"的体验。 */
+/* 三档内容池矩阵（2026-12-13 实测，绑定邀请码后的账号逐域 count，三轮完全一致）：
+     v1 正版   playlet 0  video 0  fiction 6  voice 0  cartoon 6  vlog 0
+     v2 幸福版 playlet 0  video 6  fiction 6  voice 6  cartoon 6  vlog 6
+     v3 纯净版 playlet 6  video 6  fiction 6  voice 6  cartoon 6  vlog 0
+   服务端按账号 showVersion 真实切池（editInfo 落库后约 1s 生效）；前端这张表只用于
+   提前把"该档没内容的域"标灰，避免用户点了看到空列表还以为是 bug。 */
 var VER_DOMAINS = {
-  1: { video: true, fiction: true },                                  // 正版：影视 + 小说
-  2: { video: true, fiction: true, voice: true, cartoon: true, vlog: true }, // 幸福版：5 类，无短剧
+  1: { fiction: true, cartoon: true },                                        // 正版：小说 + 漫画
+  2: { video: true, fiction: true, voice: true, cartoon: true, vlog: true },  // 幸福版：5 类，无短剧
   3: { playlet: true, video: true, fiction: true, voice: true, cartoon: true } // 纯净版：含短剧，无小视频
 };
-function verAllows(v, domain) { return !!(VER_DOMAINS[v] && VER_DOMAINS[v][domain]); }
+function verAllows(v, domain) {
+  if (domain === "home") return true;   // 推荐流自身按档位过滤各域
+  return !!(VER_DOMAINS[v] && VER_DOMAINS[v][domain]);
+}
 /* 游客能力表（逐域实测，非推测）：
      fiction/cartoon：list 与 posid 游客有数据（10 条 / 7、6 个栏目）
      playlet/video/voice：list 游客为 0 条，带 token 才有
      chapterList：playlet 70 章 / fiction 1360 / cartoon 892 游客可读；video、voice 为 0
      chapterDetail（播放地址）：所有域游客一律 401
    所以游客模式默认落到 fiction，而不是空列表的 playlet。 */
-var GUEST_HAS_LIST = { fiction: true, cartoon: true };
-var ANON_PLAY_NOTE = "游客身份取不到播放地址（服务端对 chapterDetail 一律 401），这里只做浏览。";
+/* 绑定邀请码后的游客号：六个内容池都有列表（见上矩阵），播放走每号约 4 集观影券。
+   未绑定（parentId=0）时只有 fiction/cartoon 有列表 —— 所以默认自动带邀请码注册。 */
+var GUEST_HAS_LIST = { playlet: true, video: true, fiction: true, voice: true, cartoon: true, vlog: true };
 var GUEST_SWAP_MAX = 6; // 单个免费游客号约 4 集观影券；连续 6 次换号仍 1403 就提示换真实权益账号
 var OFF = /vod-qcloud|sdk-license|myqcloud|qpic/i;
 
@@ -51,14 +68,17 @@ function lsSet(k, v) { mem[k] = v; try { localStorage.setItem(k, v); } catch (e)
 function lsDel(k) { delete mem[k]; try { localStorage.removeItem(k); } catch (e) {} }
 
 var S = {
-  base: API_BASES[0], domain: "playlet", channelId: 0, classifyId: 0, page: 1, keyword: "",
-  sortType: +(lsGet("lk.sort") || 0), list: [], ver: +(lsGet("lk.ver") || 3),
-  token: lsGet("lk.token") || BUILTIN_TOKEN,
+  // 首屏默认落在「纯净版 · 影视」：v3 六个内容池里 video 有稳定片源，也最接近用户要的"视频网站首页"
+  base: API_BASES[0], domain: lsGet("lk.dom") || "video", channelId: 0, classifyId: 0, page: 1, keyword: "",
+  sortType: +(lsGet("lk.sort") || 0), list: [], ver: +(lsGet("lk.ver") || 3), // 默认纯净版(3)；用户切档后以 lk.ver 为准
+  token: lsGet("lk.token") || "",
+  ownToken: lsGet("lk.own") === "1",   // 手贴的自己的 token（换号只借不换）vs 自动游客号（可换）
   gate: lsGet("lk.gate") || "always_pass",
   auto: lsGet("lk.auto") !== "0",
   tokenDead: false,
   eps: [], lines: [], curRes: 0, chaps: [], idx: -1, hls: null, blobs: {}, media: null,
   entitlement: { vip: false, gold: 0, nonGold: 0 },
+  invite: lsGet("lk.invite") || DEFAULT_INVITE,
 };
 
 
@@ -83,12 +103,13 @@ function randomXff() {
 function guestLogin(opts) {
   opts = opts || {};
   var persist = opts.persist !== false; // 自动换号时只借 token 播一次，不替换浏览身份
+  var invite = opts.invite === undefined ? (lsGet("lk.invite") || DEFAULT_INVITE) : opts.invite;
   var h = {}; Object.keys(HDRS).forEach(function (k) { h[k] = HDRS[k]; });
   h["X-Forwarded-For"] = randomXff();
   var body = {
     clientId: "50706cc4e580bd970c78d93211debdcf", clientKey: "app", grantType: "app",
     tenantId: "000000", oaid: "", deviceId: uuid4(), channelId: "lshare",
-    platform: "android", invitationCode: ""
+    platform: "android", invitationCode: invite || ""
   };
   var opt = { method: "POST", headers: h, mode: "cors", credentials: "omit", body: JSON.stringify(body) };
   var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -104,13 +125,27 @@ function guestLogin(opts) {
         S.entitlement = { vip: false, gold: 0, nonGold: 0 };
         paintToken();
       }
-      return { ok: true, token: tk, data: o.data };
+      // 注册时带的邀请码若被服务端忽略（新号 parentId 仍为 0），事后补一次 bindParent
+      var p = invite ? bindInvite(tk, invite) : Promise.resolve({ ok: true, skipped: true });
+      return p.then(function (b) { return { ok: true, token: tk, data: o.data, bind: b }; });
     }
     return { ok: false, code: o && o.code, msg: (o && o.msg) || "登录失败" };
   }).catch(function (e) {
     if (timer) clearTimeout(timer);
     return { ok: false, code: 599, msg: String((e && e.message) || e).slice(0, 130) };
   });
+}
+
+/* 用指定 token 绑定邀请码（注册没带上时的兜底）。已绑过会返回 500「已绑定过上级」，属正常。 */
+function bindInvite(token, invite) {
+  var h = {}; Object.keys(HDRS).forEach(function (k) { h[k] = HDRS[k]; });
+  h.Authorization = "Bearer " + token;
+  var opt = { method: "POST", headers: h, mode: "cors", credentials: "omit",
+              body: JSON.stringify({ inviteCode: invite }) };
+  return fetch(S.base + "/api/user/bindParent", opt).then(function (r) { return r.text(); }).then(function (t) {
+    var o = LK.decodeBody(t);
+    return { ok: !!(o && o.code === 200), code: o && o.code, msg: (o && o.msg) || "" };
+  }).catch(function (e) { return { ok: false, code: 599, msg: String((e && e.message) || e).slice(0, 90) }; });
 }
 
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -242,14 +277,16 @@ $("#btnNav").onclick = function () {
   this.classList.toggle("on", nav.classList.contains("open"));
 };
 function paintDomains() {
-  $("#domains").innerHTML = DOMAINS.map(function (d) {
+  $("#domains").innerHTML = '<button data-k="home" class="' + (S.domain === "home" ? "sel" : "") + '" title="各内容池最新混排">推荐</button>' +
+    DOMAINS.map(function (d) {
     var allowed = verAllows(S.ver, d[0]);
     return '<button data-k="' + d[0] + '" class="' + (d[0] === S.domain ? "sel" : "") + (allowed ? "" : " locked") + '" title="' + (allowed ? "" : VLABEL[S.ver] + "档位不开放") + '">' + d[1] + "</button>";
   }).join("");
   $$("#domains button").forEach(function (b) {
     b.onclick = function () {
       if (!verAllows(S.ver, b.dataset.k)) { flashNote(VLABEL[S.ver] + "不开放" + b.textContent + "，请换档位"); return; }
-      S.domain = b.dataset.k; S.channelId = 0; S.classifyId = 0; S.page = 1; paintDomains(); loadNav(); loadList(true);
+      S.domain = b.dataset.k; S.channelId = 0; S.classifyId = 0; S.page = 1; lsSet("lk.dom", S.domain);
+      paintDomains(); loadNav(); loadList(true);
     };
   });
 }
@@ -269,6 +306,12 @@ function paintSub(id, items, key, label) {
 
 function loadNav() {
   var d = S.domain;
+  if (d === "home") {   // 推荐流没有频道/分类
+    S.channels = []; S.classifies = [];
+    paintSub("channels", [], "channelId", "频道"); paintSub("classifies", [], "classifyId", "分类");
+    var nbh = $("#navBadge"); if (nbh) nbh.textContent = "";
+    return Promise.resolve();
+  }
   if (!verAllows(S.ver, d)) { // 当前档位不开放这个内容池：不请求，直接给空导航
     S.channels = []; S.classifies = [];
     paintSub("channels", [], "channelId", "频道"); paintSub("classifies", [], "classifyId", "分类");
@@ -295,7 +338,7 @@ function cardHtml(x) {
   var tag = x.chargeType === 0 ? '<span class="pill free">免费</span>'
           : x.chargeType === 2 ? '<span class="pill vip">会员</span>'
           : '<span class="pill coin">金币</span>';
-  return '<div class=card data-id="' + x.id + '"><div class=cw>' +
+  return '<div class=card data-id="' + x.id + '"' + (x.__dom ? ' data-dom="' + x.__dom + '"' : "") + '><div class=cw>' +
     (cov ? '<img class=cv loading=lazy src="" data-src="' + esc(cov) + '" alt="">' : '<div class=cv></div>') +
     '<span class=bdg>' + esc(x.classify || x.channel || "") + "</span>" +
     (x.timeCount ? '<span class=fin>' + esc(x.timeCount) + "</span>" : "") +
@@ -305,8 +348,50 @@ function cardHtml(x) {
     "</div></div>";
 }
 
+/* 推荐流：各开放域取一页最新，按域轮转混排；每次刷新换一批（页码轮转） */
+function loadFeed() {
+  var pool = FEED_DOMAINS.filter(function (d) { return verAllows(S.ver, d); });
+  if (!pool.length) {
+    $("#grid").innerHTML = '<p class=tip>当前档位没有可推荐的内容池，换个档位试试。</p>';
+    $("#cnt").textContent = "共 0 项 · 已载 0"; $("#more").innerHTML = "";
+    return Promise.resolve();
+  }
+  $("#grid").innerHTML = '<div class=skeleton>' + new Array(9).join('<div class=sk-card><div class=sk-cv></div><div class=sk-line></div><div class=sk-line short></div></div>') + '</div>';
+  var round = S.feedRound = (S.feedRound || 0) + 1;
+  var tasks = pool.map(function (d, i) {
+    // 每轮把各域页码错开，避免"永远第一页"的固定观感
+    var page = 1 + ((round + i) % 4);
+    return call("/api/" + d + "/list", { page: page, limit: 8, sortType: 2 })
+      .then(function (r) { return { d: d, rows: (r.data || []).map(function (x) { x.__dom = d; return x; }) }; })
+      .catch(function () { return { d: d, rows: [] }; });
+  });
+  return Promise.all(tasks).then(function (rs) {
+    var out = [];
+    var maxN = 0;
+    rs.forEach(function (r) { if (r.rows.length > maxN) maxN = r.rows.length; });
+    for (var i = 0; i < maxN; i++) {           // 域间交错，视觉上像"混合推荐"
+      rs.forEach(function (r) { if (r.rows[i]) out.push(r.rows[i]); });
+    }
+    S.list = out;
+    $("#cnt").textContent = "推荐 " + out.length + " 项 · 第 " + round + " 批";
+    $("#grid").innerHTML = out.length ? out.map(cardHtml).join("")
+      : '<p class=tip>暂时没有推荐内容，点刷新换一批。</p>';
+    $$("#grid img[data-src]").forEach(function (im) { showImg(im, im.getAttribute("data-src")); });
+    $$("#grid .card").forEach(function (c) {
+      c.onclick = function () {
+        var id = +c.dataset.id, dom = c.dataset.dom || S.domain;
+        if (dom !== "home") { S.domain = dom; paintDomains(); loadNav(); }
+        openDetail(id);
+      };
+    });
+    $("#more").innerHTML = '<button id=btnMore>换一批</button>';
+    var bm = $("#btnMore"); if (bm) bm.onclick = function () { loadFeed(); };
+  });
+}
+
 function loadList(reset) {
   if (reset) { S.page = 1; S.list = []; }
+  if (S.domain === "home") return loadFeed();
   if (!verAllows(S.ver, S.domain)) { // 档位过滤：换档立刻看到不同内容池
     S.list = [];
     $("#cnt").textContent = "共 0 项 · 已载 0";
@@ -358,6 +443,7 @@ function stopPlay() {
 function openDetail(id) {
   var hit = null;
   S.list.forEach(function (x) { if (String(x.id) === String(id)) hit = x; });
+  if (S.domain === "home" && hit && hit.__dom) { S.domain = hit.__dom; paintDomains(); }
   S.curRes = id; S.lines = []; S.chaps = []; S.idx = -1;
   stopPlay();
   $("#mask").classList.add("on");
@@ -576,7 +662,7 @@ function nextChap(why) {
 
 /* ---------- 档位：切换即换参数重发 + 重渲染（并后台落库） ---------- */
 function paintVer() {
-  $("#tagVer").textContent = VLABEL[S.ver];
+  $("#tagVer").textContent = VLABEL[S.ver] || "…";
   $("#tagVer").className = "tag " + (S.ver === 1 ? "" : "on");
   $$("#segVer button").forEach(function (b) { b.classList.toggle("sel", +b.dataset.v === S.ver); });
 }
@@ -601,15 +687,47 @@ function setVer(v) {
 }
 $$("#segVer button").forEach(function (b) { b.onclick = function () { setVer(+b.dataset.v); }; });
 
+/* 档位以服务端账号状态为准：新注册的游客号默认 showVersion=2（幸福版，短剧空）。
+   前端若硬写 3，首屏就会去拉 playlet 拿到空列表，看起来像"内容不更新"。
+   只在用户还没手动选过档位（无 lk.ver）时自动跟随，之后一律以本地选择为准并落库。 */
+function syncVer() {
+  if (lsGet("lk.ver")) {          // 用户选过档位：以本地为准，只把当前域纠正到该档开放域
+    if (!verAllows(S.ver, S.domain) && S.domain !== "home") {
+      var pick0 = null;
+      DOMAINS.forEach(function (d) { if (!pick0 && verAllows(S.ver, d[0])) pick0 = d[0]; });
+      if (pick0) { S.domain = pick0; paintDomains(); }
+    }
+    return Promise.resolve(S.ver);
+  }
+  return api("/api/user/loginInfo", null, "GET").then(function (r) {
+    var v = r && r.code === 200 && r.data && +r.data.showVersion;
+    if (v === 1 || v === 2 || v === 3) {
+      S.ver = v; lsSet("lk.ver", String(v)); paintVer(); paintDomains();
+      if (!verAllows(v, S.domain)) {
+        var next = null;
+        DOMAINS.forEach(function (d) { if (!next && verAllows(v, d[0])) next = d[0]; });
+        if (next) { S.domain = next; S.channelId = 0; S.classifyId = 0; paintDomains(); }
+      }
+    } else if (!S.ver) { S.ver = 3; paintVer(); paintDomains(); }
+    return S.ver;
+  }).catch(function () { if (!S.ver) { S.ver = 3; paintVer(); paintDomains(); } return S.ver; });
+}
+
 /* ---------- 控件绑定 ---------- */
 var searching = false;
 $("#sort").value = String(S.sortType);
 $("#sort").onchange = function () { S.sortType = +this.value || 0; lsSet("lk.sort", String(S.sortType)); loadList(true); };
-$("#btnRefresh").onclick = function () { var b=this; var old=b.textContent; b.textContent="刷新中…"; b.disabled=true;
+$("#btnRefresh").onclick = function () { var b=this; var old=b.textContent; b.textContent = S.domain === "home" ? "换批中…" : "刷新中…"; b.disabled=true;
   var p=loadList(true); if (p && p.finally) p.finally(function(){b.textContent=old;b.disabled=false;}); else setTimeout(function(){b.textContent=old;b.disabled=false;},700); };
 $("#btnGo").onclick = function () {
   if (searching) return;
   S.keyword = $("#kw").value.trim(); S.classifyId = 0; S.channelId = 0;
+  // 推荐流没有搜索能力：有关键词时落到本档第一个开放内容池
+  if (S.domain === "home") {
+    var pick = null;
+    DOMAINS.forEach(function (d) { if (!pick && verAllows(S.ver, d[0])) pick = d[0]; });
+    if (pick) { S.domain = pick; lsSet("lk.dom", pick); paintDomains(); loadNav(); }
+  }
   searching = true; var b = this; var old = b.textContent; b.textContent = "搜索中…"; b.disabled = true;
   var done = function () { searching = false; b.textContent = old; b.disabled = false; };
   var p = loadList(true); if (p && p.finally) p.finally(done); else setTimeout(done, 800);
@@ -706,8 +824,9 @@ function paintToken() {
   }
   var tip = $("#tokenTip");
   if (tip) tip.innerHTML = S.tokenDead
-    ? '<span class=err>当前 token 被服务端拒绝（账号删除或密钥轮换）；目录仍可浏览，播放请粘贴新的。</span>'
-    : (S.token ? '<span class=ok>已设置</span>（JWT 无 exp）。幸福版会员/金币内容需真实权益；无权取播放地址时会自动临时借游客号（不换掉浏览 KEY），也可点“游客登录”永久换新号。' : "未设置：点“游客登录”拿免费观影券，或粘贴自己的 Authorization");
+    ? '<span class=err>当前 token 被服务端拒绝（账号删除或密钥轮换）；目录仍可浏览，点「换新游客号」或粘贴新的。</span>'
+    : (S.token ? '<span class=ok>已设置</span>（JWT 无 exp，邀请码 ' + esc(lsGet("lk.invite") || DEFAULT_INVITE) + '）。' +
+        '观影券用完会自动借新游客号取地址；也可点「换新游客号」手动换。' : "未设置：点「换新游客号」自动注册带邀请码的免费号，或粘贴自己的 Authorization");
 }
 function closeDrawers() { $("#tokenBox").classList.remove("on"); $("#apiBox").classList.remove("on"); var d = $("#drawerDim"); if (d) d.classList.remove("on"); document.body.classList.remove("drawer-open"); }
 function openDrawer(id) { var d = $("#drawerDim"); if (d) d.classList.add("on"); $("#tokenBox").classList.remove("on"); $("#apiBox").classList.remove("on"); $(id).classList.add("on"); document.body.classList.add("drawer-open"); }
@@ -715,6 +834,7 @@ $("#btnToken").onclick = function () { if ($("#tokenBox").classList.contains("on
 $("#btnSave").onclick = function () {
   S.token = ($("#tokenIn").value || "").replace(/^Bearer\s+/i, "").trim();
   localStorage.setItem("lk.token", S.token);
+  S.ownToken = !!S.token; lsSet("lk.own", S.token ? "1" : "0");
   S.tokenDead = false;
   paintToken();
   // 用一次真实调用验证新 token，而不是盲信
@@ -736,22 +856,40 @@ $("#btnSave").onclick = function () {
   });
 };
 $("#btnClr").onclick = function () {
-  // 真·游客：只有 fiction/cartoon 的目录游客有数据，自动落到有内容的那个
-  S.token = ""; S.tokenDead = false; lsDel("lk.token");
-  if (!GUEST_HAS_LIST[S.domain]) { S.domain = "fiction"; S.channelId = 0; S.classifyId = 0; paintDomains(); loadNav(); }
+  // 清空 KEY = 纯游客：只有 fiction/cartoon 有列表，自动落到有内容的那个
+  S.token = ""; S.tokenDead = false; S.ownToken = false; lsDel("lk.token"); lsDel("lk.own");
+  S.domain = "fiction"; S.channelId = 0; S.classifyId = 0; lsSet("lk.dom", "fiction");
+  paintDomains(); loadNav();
   $("#tokenIn").value = ""; paintToken(); loadList(true);
 };
 $("#btnGuest").onclick = function () {
   var tip = $("#tokenTip");
-  if (tip) tip.innerHTML = '<span class=warn>正在申请新游客号…</span>';
+  if (tip) tip.innerHTML = '<span class=warn>正在申请带券游客号（自动带邀请码）…</span>';
   guestLogin().then(function (g) {
     if (!g.ok) {
       if (tip) tip.innerHTML = '<span class=err>游客登录失败（code ' + esc(g.code) + '：' + esc(g.msg) + '），请稍后重试或粘贴自己的 Authorization。</span>';
       return;
     }
+    S.ownToken = false; lsDel("lk.own");
     $("#tokenIn").value = g.token;
-    if (tip) tip.innerHTML = '<span class=ok>游客号已就绪</span>（新观影券约 4 集，放完会自动换号）。';
-    loadList(true);
+    if (tip) tip.innerHTML = '<span class=ok>游客号已就绪</span>（邀请码 ' + esc(lsGet("lk.invite") || DEFAULT_INVITE) +
+      '，六个内容池全开，约 4 集观影券）。';
+    loadNav(); loadList(true);
+  });
+};
+$("#btnBind").onclick = function () {
+  var code = ($("#inviteIn").value || "").trim();
+  var tip = $("#tokenTip");
+  if (!S.token) { if (tip) tip.innerHTML = '<span class=err>当前没有 KEY：先点「换新游客号」或粘贴 Authorization。</span>'; return; }
+  if (!code) { if (tip) tip.innerHTML = '<span class=err>请填写邀请码。</span>'; return; }
+  lsSet("lk.invite", code);
+  if (tip) tip.innerHTML = '<span class=warn>正在绑定邀请码 ' + esc(code) + '…</span>';
+  bindInvite(S.token, code).then(function (b) {
+    if (tip) tip.innerHTML = b.ok
+      ? '<span class=ok>邀请码已绑定</span> · 内容池已解锁，正在重载列表…'
+      : '<span class=err>绑定返回 code ' + esc(b.code) + "：" + esc(b.msg) + "</span>" +
+        (b.code === 500 ? "（已绑定过上级属正常，内容池本来就已解锁）" : "");
+    loadNav(); loadList(true);
   });
 };
 $("#btnApi").onclick = function () { if ($("#apiBox").classList.contains("on")) { closeDrawers(); return; } paintEps(); openDrawer("#apiBox"); };
@@ -784,11 +922,21 @@ function doCall() {
 
 /* ---------- 启动 ---------- */
 function boot() {
+  if (!S.ver) S.ver = 3;   // 默认纯净版：短剧/影视/小说/听书/漫画五池都有内容
   paintVer(); paintDomains(); paintToken();
   $("#tagGate").textContent = S.gate === "always_pass" ? "校验 恒为通过" : "校验 透传";
   $("#tagGate").className = "tag " + (S.gate === "always_pass" ? "ok" : "");
   $("#tokenIn").value = S.token;
-  loadNav(); loadList(true);
+  if ($("#inviteIn")) $("#inviteIn").value = lsGet("lk.invite") || DEFAULT_INVITE;
+  // 首访即把「纯净版」记为本地档位偏好，并顺手落库，保证首屏稳定是 v3 影视栏
+  if (!lsGet("lk.ver")) { lsSet("lk.ver", String(S.ver)); api("/api/user/editInfo", { showVersion: S.ver }).catch(function () {}); }
+  // 首次进入（没有任何 KEY）：自动用邀请码注册一个游客号 —— 否则看不到短剧/影视/听书/小视频
+  if (!S.token) {
+    var nb = $("#navBadge"); if (nb) nb.textContent = "申请游客号…";
+    guestLogin().then(syncVer).then(function () { loadNav(); loadList(true); });
+  } else {
+    syncVer().then(function () { loadNav(); loadList(true); });
+  }
   fetch("endpoints.json").then(function (r) { return r.json(); })
     .then(function (j) { S.eps = j; }).catch(function () {});
 }
