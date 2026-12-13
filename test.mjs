@@ -33,7 +33,9 @@ const doc = {
   removeEventListener() {}, createElementNS: (_, t) => make(t), hidden: false,
 };
 
-const store = { "lk.token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJsb2dpblR5cGUiOiJsb2dpbiIsImxvZ2luSWQiOiJhcHBfdXNlcjoxNTgwMDA3Iiwicm5TdHIiOiJXbGROcXVqRDBHRGdoaTZYRWJFREJPRllwRzF2ZEVsSCIsImNsaWVudGlkIjoiNTA3MDZjYzRlNTgwYmQ5NzBjNzhkOTMyMTFkZWJkY2YiLCJjaGFubmVsaWQiOiJsc2hhcmUiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJ0ZW5hbnRJZCI6IjAwMDAwMCIsInVzZXJJZCI6MTU4MDAwN30.JMsiuyW1JCQ8TRtK8_MKXafH-sVPEJhmGd6vFKBTyMU", "lk.ver": "3" }; // 预置一个有效游客 token：S1-S4 的首屏/播放需要登录态（线路频控，失效时从 guest_tokens.json 换一个）
+// 不预置任何 token：现在的启动流程是「无 KEY 就自动用邀请码注册游客号」，
+// 这条路径本身就是要被自检验证的行为（旧的内建 token userId=1580007 早已 401 失效）。
+const store = { "lk.ver": "3" };
 const ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
 const seen = [];
 const ctx = {
@@ -79,16 +81,21 @@ const apis = () => seen.filter((x) => x.url.indexOf("/api/") > 0);
 
 console.log("== [S1] 首屏：直连 + 浏览器内解密 ==");
 chk("三档按钮绑定", $$("#segVer button").length === 3, $$("#segVer button").length);
-chk("域名导航 6 个", await waitFor(() => $$("#domains button").length === 6), $$("#domains button").length);
-chk("列表已解密渲染", await waitFor(() => $$("#grid .card").length > 0), $$("#grid .card").length + " 项");
+chk("域名导航 7 个(推荐+6 域)", await waitFor(() => $$("#domains button").length === 7), $$("#domains button").length);
+chk("启动自动注册游客号", await waitFor(() => apis().some((x) => /\/auth\/login/.test(x.url)), 40), apis().filter((x) => /\/auth\/login/.test(x.url)).length + " 次登录");
+const loginReq = apis().find((x) => /\/auth\/login/.test(x.url));
+chk("登录自动带邀请码", !!loginReq && /"invitationCode":\s*"vIX7a6D9"/.test(loginReq.body), loginReq ? String(loginReq.body).slice(0, 60) : "无");
+chk("登录伪造 X-Forwarded-For 绕频控", !!loginReq && !!loginReq.headers["X-Forwarded-For"], loginReq ? String(loginReq.headers["X-Forwarded-For"]) : "无");
+chk("列表已解密渲染", await waitFor(() => $$("#grid .card").length > 0, 60), $$("#grid .card").length + " 项");
 const listReq = apis().find((x) => /\/list/.test(x.url));
 chk("直连线上 API", !!listReq && /qinxinapi/.test(listReq.url), listReq ? listReq.url.replace("https://api1.", "").slice(0, 40) : "无");
 chk("列表请求体干净", !!listReq && !/"version"/.test(listReq.body), listReq ? listReq.body.slice(0, 52) : "");
-// 默认已改为真·游客（失效的内建 token 不再预置）；首屏应不硬塞 Bearer。
-chk("首屏预置 token 生效", seen.some((x) => /Bearer eyJ/.test(String(x.headers.Authorization || ""))), "");
+chk("列表带 Bearer 身份", apis().some((x) => /\/list/.test(x.url) && /Bearer eyJ/.test(String(x.headers.Authorization || ""))), "");
 const titles = $$("#grid .card").slice(0, 4).map((c) => { const n = c.querySelector(".n"); return n ? n.textContent.trim() : ""; });
 chk("标题为中文(解密+UTF-8 正确)", titles.some((t) => /[\u4e00-\u9fa5]/.test(t)), titles.join(" | ").slice(0, 40));
 chk("卡片有封面节点", $$("#grid img").length > 0, $$("#grid img").length + " 张");
+chk("首屏默认纯净版·影视栏位", /影视/.test(($("#domains button.sel") || {}).textContent || ""), ($("#domains button.sel") || {}).textContent);
+chk("首屏列表按普通分页渲染", /^共 \d+ 项/.test($("#cnt").textContent), $("#cnt").textContent);
 
 console.log("== [S2] 封面混淆还原 ==");
 chk("封面走 fetch 还原", await waitFor(() => seen.some((x) => /whlangyi/.test(x.url)), 30), seen.filter((x) => /whlangyi/.test(x.url)).length + " 次");
@@ -96,7 +103,7 @@ chk("还原后转 blob 显示", await waitFor(() => $$("#grid img").some((i) => 
     ($$("#grid img").map((i) => i._src).find((s) => String(s).indexOf("blob:") === 0) || "无").slice(0, 28));
 
 console.log("== [S3] 付费放行 / 连播 / 停播 ==");
-click($$("#domains button")[0]);                       // 短剧
+click($$("#domains button").find((b) => b.dataset.k === "playlet"));   // 短剧
 await waitFor(() => $$("#grid .card").length > 0, 40);
 click($$("#grid .card")[0]);
 chk("章节墙已渲染", await waitFor(() => $$("#eps button").length > 5, 45), $$("#eps button").length + " 集");
