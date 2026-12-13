@@ -148,6 +148,86 @@ function bindInvite(token, invite) {
   }).catch(function (e) { return { ok: false, code: 599, msg: String((e && e.message) || e).slice(0, 90) }; });
 }
 
+/* ---------- 钱包：金币 / 券（实测：签到 +1，任务「激励视频1次」+5、「分享至微信」+5） ----------
+   任务链路 = POST /api/user/taskFinishUp {type:1|2|3} 造出 taskRecordId，再 GET /api/user/taskList
+   取 recordId，逐个 POST /api/user/receiveAward {taskRecordId} 领奖。
+   实测一整套下来金币 0 → 11（含签到 1），短剧付费集 5 金币/集可直接解锁。 */
+function walletGet() {
+  if (!S.token || S.tokenDead) return Promise.resolve(null);
+  return apiWithToken("/api/user/loginInfo", null, S.token, "GET").then(function (r) {
+    return r && r.code === 200 ? (r.data || null) : null;
+  }).catch(function () { return null; });
+}
+function paintWallet(d) {
+  var g = $("#wGold"), ng = $("#wNonGold"), ci = $("#wCinema"), vl = $("#wVlog");
+  if (!d) {
+    [g, ng, ci, vl].forEach(function (e) { if (e) e.textContent = "—"; });
+    return;
+  }
+  if (g) g.textContent = (d.goldCount == null ? 0 : d.goldCount);
+  if (ng) ng.textContent = (d.nonGoldCount == null ? 0 : d.nonGoldCount);
+  if (ci) ci.textContent = (d.cinemaTicket == null ? 0 : d.cinemaTicket);
+  if (vl) vl.textContent = (d.vlogTicket == null ? 0 : d.vlogTicket);
+  S.entitlement = {
+    vip: d.vipStatus === true || d.vipStatus === 1,
+    gold: +(d.goldCount || 0), nonGold: +(d.nonGoldCount || 0),
+    cinema: +(d.cinemaTicket || 0), vlog: +(d.vlogTicket || 0)
+  };
+}
+function refreshWallet(tipMsg) {
+  return walletGet().then(function (d) {
+    paintWallet(d);
+    var tip = $("#walletTip");
+    if (tip && d) {
+      tip.innerHTML = '账号 ' + esc(d.nickName || d.id) + ' · 金币 <b>' + (d.goldCount || 0) + '</b>' +
+        ' · 长视频券 <b>' + (d.cinemaTicket || 0) + '</b> · 短视频券 <b>' + (d.vlogTicket || 0) + '</b>' +
+        (tipMsg ? '<br>' + tipMsg : '');
+    } else if (tip && tipMsg) {
+      tip.innerHTML = tipMsg;
+    }
+    return d;
+  });
+}
+function doSignIn() {
+  if (!S.token || S.tokenDead) return Promise.resolve({ ok: false, msg: "需要登录态：先点「换新游客号(带券)」" });
+  var tip = $("#walletTip");
+  if (tip) tip.innerHTML = '<span class=warn>签到中…</span>';
+  return apiWithToken("/api/user/signIn", { id: 1 }, S.token).then(function (r) {
+    return refreshWallet(r && r.code === 200
+      ? '<span class=ok>签到成功</span>，金币已到账。'
+      : '<span class=err>签到未成功：' + esc((r && r.msg) || "") + '</span>（每个号每天只能签一次）');
+  });
+}
+function doFarm() {
+  if (!S.token || S.tokenDead) return Promise.resolve({ ok: false, msg: "需要登录态：先点「换新游客号(带券)」" });
+  var tip = $("#walletTip");
+  if (tip) tip.innerHTML = '<span class=warn>做任务领金币中…</span>';
+  var seq = Promise.resolve();
+  [1, 2, 3].forEach(function (t) {
+    seq = seq.then(function () {
+      return apiWithToken("/api/user/taskFinishUp", { type: t }, S.token).catch(function () { return null; });
+    });
+  });
+  return seq.then(function () {
+    return apiWithToken("/api/user/taskList", null, S.token, "GET");
+  }).then(function (r) {
+    var list = (r && r.data) || [];
+    var recs = [];
+    list.forEach(function (t) { if (t && t.taskRecordId) recs.push(t.taskRecordId); });
+    var s2 = Promise.resolve();
+    recs.forEach(function (rid) {
+      s2 = s2.then(function () {
+        return apiWithToken("/api/user/receiveAward", { taskRecordId: rid }, S.token).catch(function () { return null; });
+      });
+    });
+    return s2.then(function () {
+      return refreshWallet(recs.length
+        ? '<span class=ok>已领取 ' + recs.length + ' 个任务奖励</span>（激励视频 +5、分享 +5）。'
+        : '<span class=err>没有可领的任务</span>（本号今天的任务已领完，换号可重置）。');
+    });
+  });
+}
+
 var $ = function (s, r) { return (r || document).querySelector(s); };
 var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 function esc(s) {
@@ -215,10 +295,12 @@ function api(path, body, method) {
 }
 
 /* 用临时借来的 token 请求一次（不写 S.token，不持久化，不触发递归换号） */
-function apiWithToken(path, body, token) {
+function apiWithToken(path, body, token, method) {
+  var m = method || "POST";
   var h = {}; Object.keys(HDRS).forEach(function (k) { h[k] = HDRS[k]; });
   h.Authorization = "Bearer " + token;
-  var opt = { method: "POST", headers: h, mode: "cors", credentials: "omit", body: JSON.stringify(body || {}) };
+  var opt = { method: m, headers: h, mode: "cors", credentials: "omit" };
+  if (m === "POST") opt.body = JSON.stringify(body || {});
   return fetch(S.base + path, opt).then(function (r) { return r.text(); }).then(function (t) {
     var o = LK.decodeBody(t);
     return S.gate === "always_pass" ? gatePass(path, o) : o;
@@ -952,7 +1034,8 @@ $("#btnSave").onclick = function () {
       var weak = !vip && gold === 0 && nonGold === 0;
       $("#tokenTip").innerHTML = '<span class=ok>已验证</span> · userId ' + d.id +
         ' · ' + (vip ? '会员' : '非会员') + ' · 金币 ' + gold + ' · 非金币 ' + nonGold +
-        (weak ? '<br><span class=err>该账号无会员/金币：幸福版的会员/金币内容会被服务端拒绝播放（1403）。请换用有权益的账号 token，或切到纯净版看免费资源。</span>' : '');
+        (weak ? '<br><span class=err>该账号无会员/金币：会员片会被服务端拒绝（1403）。可点「签到领金币」「做任务领金币」自己攒，或换号。</span>' : '');
+      paintWallet(d);
     } else {
       S.tokenDead = true; paintToken();
       $("#tokenTip").innerHTML = '<span class=err>该 token 仍被拒（code ' + (r && r.code) + "）</span>";
@@ -979,6 +1062,7 @@ $("#btnGuest").onclick = function () {
     $("#tokenIn").value = g.token;
     if (tip) tip.innerHTML = '<span class=ok>游客号已就绪</span>（邀请码 ' + esc(lsGet("lk.invite") || DEFAULT_INVITE) +
       '，六个内容池全开，约 4 集观影券）。';
+    refreshWallet();
     loadNav(); loadList(true);
   });
 };
@@ -1001,6 +1085,8 @@ $("#btnApi").onclick = function () { if ($("#apiBox").classList.contains("on")) 
 $("#btnTokenClose").onclick = closeDrawers;
 $("#btnApiClose").onclick = closeDrawers;
 $("#drawerDim").onclick = closeDrawers;
+$("#btnSign").onclick = function () { doSignIn(); };
+$("#btnFarm").onclick = function () { doFarm(); };
 $("#epFilter").oninput = paintEps;
 $("#btnCall").onclick = doCall;
 
@@ -1047,9 +1133,9 @@ function boot() {
   // 首次进入（没有任何 KEY）：自动用邀请码注册一个游客号 —— 否则看不到短剧/影视/听书/小视频
   if (!S.token) {
     var nb = $("#navBadge"); if (nb) nb.textContent = "申请游客号…";
-    guestLogin().then(syncVer).then(function () { loadNav(); loadList(true); });
+    guestLogin().then(syncVer).then(function () { refreshWallet(); loadNav(); loadList(true); });
   } else {
-    syncVer().then(function () { loadNav(); loadList(true); });
+    syncVer().then(function () { refreshWallet(); loadNav(); loadList(true); });
   }
   fetch("endpoints.json").then(function (r) { return r.json(); })
     .then(function (j) { S.eps = j; }).catch(function () {});
