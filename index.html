@@ -64,11 +64,15 @@
 <div class=drawer-dim id=drawerDim></div>
 <div class=drawer id=tokenBox>
   <button class=dclose id=btnTokenClose title=关闭>&times;</button>
-  <h4>登录态</h4>
-  <p><b>默认用一个能看全目录的 KEY 浏览</b>；点播放时若这个 KEY 无权取播放地址，会自动临时借一个新游客号取地址（不换掉你的浏览 KEY）。<br>
-     <b>幸福版会员/金币内容由服务端校验购买</b>：点「游客登录」会永久换成新设备 ID 注册的免费账号（每号约 4 集观影券，可手动换；自动借号只借不换）；也可粘贴你自己账号的 Authorization（需有会员/金币）。JWT 无 exp；点「游客模式」清空 KEY 只看免费目录。</p>
+  <h4>登录态 / 邀请码</h4>
+  <p><b>邀请码决定能看到哪些内容池</b>（实测）：不带码注册的号只有小说/漫画，短剧/影视/听书/小视频列表全是空的；带码注册或事后绑定后，六个内容池 + 三档差异化立刻全部生效。<br>
+     默认码 <code>vIX7a6D9</code>，备用官方码 <code>66667777</code>，两者内容池完全一致。<br>
+     <b>观影券</b>：每个游客号约 4 集（账号总量，不按资源）；放完会提示，点「换新游客号」即换一个带券的号（自动带邀请码）。</p>
+  <label class=fl>邀请码</label>
+  <div class=row2><input id=inviteIn placeholder=vIX7a6D9><button class=ghost id=btnBind>绑定到当前 KEY</button></div>
+  <label class=fl>Authorization（粘贴自己的账号时才用）</label>
   <textarea id=tokenIn rows=5 spellcheck=false placeholder=粘贴抓包的 Authorization（不带 Bearer）></textarea>
-  <div><button id=btnSave>保存并验证</button><button class=ghost id=btnGuest>游客登录(新号，约4集券)</button><button class=ghost id=btnClr>游客模式</button></div>
+  <div><button id=btnSave>保存并验证</button><button class=ghost id=btnGuest>换新游客号(带券)</button><button class=ghost id=btnClr>清空 KEY(纯游客)</button></div>
   <p id=tokenTip></p>
 </div>
 <div class=drawer id=apiBox>
