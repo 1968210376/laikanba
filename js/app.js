@@ -396,8 +396,17 @@ function loadFeed() {
   });
 }
 
-function loadList(reset) {
-  if (reset) { S.page = 1; S.list = []; }
+/* 翻页后滚到列表头部（不是页面最顶部），搜索栏与分类仍可见 */
+function scrollToList() {
+  var g = $("#grid");
+  if (!g) return;
+  var top = 0, el = g;
+  while (el) { top += el.offsetTop || 0; el = el.offsetParent; }
+  try { window.scrollTo(0, Math.max(0, top - 90)); } catch (e) {}
+}
+
+function loadList(reset, keepPage) {
+  if (reset) { if (!keepPage) S.page = 1; S.list = []; }
   if (S.domain === "home") return loadFeed();
   if (!verAllows(S.ver, S.domain)) { // 档位过滤：换档立刻看到不同内容池
     S.list = [];
@@ -407,29 +416,51 @@ function loadList(reset) {
     $("#more").innerHTML = "";
     return Promise.resolve();
   }
-  $("#grid").innerHTML = '<div class=skeleton>' + new Array(9).join('<div class=sk-card><div class=sk-cv></div><div class=sk-line></div><div class=sk-line short></div></div>') + '</div>';
+  // 点「加载更多」时不清空已有卡片：一旦把 #grid 换成骨架屏，页面高度瞬间塌掉，
+  // 浏览器就会把滚动位置收回到顶部（用户说的"回到最顶部"）。所以追加模式不动旧 DOM。
+  var append = !reset && S.list.length > 0;
+  if (!append) $("#grid").innerHTML = '<div class=skeleton>' + new Array(9).join('<div class=sk-card><div class=sk-cv></div><div class=sk-line></div><div class=sk-line short></div></div>') + '</div>';
   var body = { page: S.page, limit: 24, sortType: S.sortType };
   if (S.keyword) body.keyword = S.keyword;
   if (S.classifyId) body.classifyId = S.classifyId;
   if (S.channelId) body.channelId = S.channelId;
   return call("/api/" + S.domain + "/list", body).then(function (r) {
     var rows = r.data || r.rows || [];
+    // 会员片（chargeType=2）不需要沉底：每个新游客号有 1 张长视频券能直接解锁体验，
+    // 券用完会自动换号续上。真正放不出来的是 content=-1 的坏源，那与排序无关。
+    // 所以保持服务端给的顺序（综合/最新/冷门都由 sortType 决定）。
     S.list = S.list.concat(rows);
-    // 会员片（chargeType=2）在幸福版里大量 content=-1/1403，实测可播率极低：
-    // 排序时把非会员片提到前面（同档内保持上游顺序），减少"点进去放不出来"。
-    if (S.domain !== "fiction" && S.domain !== "cartoon") {
-      var free = [], vip = [];
-      S.list.forEach(function (x) { (x.chargeType === 2 ? vip : free).push(x); });
-      S.list = free.concat(vip);
-    }
     $("#cnt").textContent = "共 " + (r.total || S.list.length) + " 项 · 已载 " + S.list.length;
-    $("#grid").innerHTML = S.list.length ? S.list.map(cardHtml).join("")
-      : '<p class=tip>' + esc(S.domain) + " 在<b>" + VLABEL[S.ver] + "</b>档位下内容为空 ——" +
-        "换档试试（正版只开放影视/小说，幸福版开放 5 类，纯净版含短剧），或换个频道/分类。</p>";
-    $$("#grid img[data-src]").forEach(function (im) { showImg(im, im.getAttribute("data-src")); });
-    $$("#grid .card").forEach(function (c) { c.onclick = function () { openDetail(+c.dataset.id); }; });
-    $("#more").innerHTML = rows.length ? '<button id=btnMore>加载更多</button>' : "";
-    var bm = $("#btnMore"); if (bm) bm.onclick = function () { S.page++; loadList(false); };
+    if (append) {
+      // 追加：只插新卡片，旧卡片/滚动位置/已解码封面全部保留
+      var y0 = window.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || 0;
+      $("#grid").insertAdjacentHTML("beforeend", rows.map(cardHtml).join(""));
+      $$("#grid img[data-src]").forEach(function (im) { showImg(im, im.getAttribute("data-src")); });
+      $$("#grid .card").forEach(function (c) { c.onclick = function () { openDetail(+c.dataset.id); }; });
+      try { window.scrollTo(0, y0); } catch (e) {}
+    } else {
+      $("#grid").innerHTML = S.list.length ? S.list.map(cardHtml).join("")
+        : '<p class=tip>' + esc(S.domain) + " 在<b>" + VLABEL[S.ver] + "</b>档位下内容为空 ——" +
+          "换档试试（正版只开放影视/小说，幸福版开放 5 类，纯净版含短剧），或换个频道/分类。</p>";
+      $$("#grid img[data-src]").forEach(function (im) { showImg(im, im.getAttribute("data-src")); });
+      $$("#grid .card").forEach(function (c) { c.onclick = function () { openDetail(+c.dataset.id); }; });
+    }
+    // 分页（上一页/下一页）比"加载更多"稳：整页替换不会让滚动位置漂移，
+    // 也不用担心追加时页面高度塌陷把视口拽回顶部。
+    var total = +(r.total || 0);
+    var pages = total > 0 ? Math.ceil(total / 24) : 0;
+    var hasPrev = S.page > 1, hasNext = rows.length >= 24 && (!pages || S.page < pages);
+    $("#more").innerHTML = (hasPrev || hasNext || pages > 1)
+      ? '<div class=pager>' +
+        '<button class=ghost id=btnPgPrev' + (hasPrev ? "" : " disabled") + '>上一页</button>' +
+        '<span class=pg>第 ' + S.page + (pages ? " / " + pages : "") + ' 页</span>' +
+        '<button class=ghost id=btnPgNext' + (hasNext ? "" : " disabled") + '>下一页</button>' +
+        '</div>' : "";
+    // keepPage=true：翻页时保留刚改过的 S.page，否则 loadList(true) 会把它重置回第 1 页。
+    var bp = $("#btnPgPrev");
+    if (bp) { bp.disabled = !hasPrev; bp.onclick = function () { if (!hasPrev) return; S.page--; loadList(true, true); scrollToList(); }; }
+    var bn = $("#btnPgNext");
+    if (bn) { bn.disabled = !hasNext; bn.onclick = function () { if (!hasNext) return; S.page++; loadList(true, true); scrollToList(); }; }
   }).catch(function (e) {
     $("#grid").innerHTML = '<p class=err>列表加载失败：' + esc(String((e && e.message) || e).slice(0, 80)) +
       ' <button class=ghost id=btnRetry>重试</button></p>';
@@ -470,6 +501,9 @@ function openDetail(id) {
     if (d.name) $("#pTitle").textContent = d.name;
     if (d.synopsis) $("#pNote").innerHTML = esc(String(d.synopsis).slice(0, 160));
     S.lines = d.linkList || [];
+    // 收费类型：1=免费（不耗券）；2=金币/会员片（40 金币，每号 1 张长视频券可直接解锁体验）
+    S.curCharge = d.chargeType;
+    S.curPricing = d.chapterPricing;
     if (S.domain === "vlog") {                       // 小视频：detail 直接给 vlogUrl
       if (d.vlogUrl) renderMedia(d.vlogUrl, d.name);
       else $("#pStage").innerHTML = '<p class=err>无播放地址</p>';
@@ -544,11 +578,18 @@ function goChap(i, silent) {
       // 1403 = 服务端判定"要会员/金币/观看次数已用完"。
       // 借一次新游客号（新号有约 4 集券）就能救回"券用完"的情形；
       // 但若借来的号仍然 1403，说明是会员/金币硬门槛，继续换号只是白跑，直接停下说明原因。
-      if (r.code === 1403 && !borrowTok && tried < GUEST_SWAP_MAX) {
-        $("#pNote").innerHTML = '<span class=warn>观影券用完，自动借游客号中…（第 ' + (tried + 1) + ' 次）</span>';
+      // 1403 = "扣除金币失败" = 这个号的观影券用完了（实测语义）：
+      //   短剧/短视频：每号约 4 张券，同一号 seq1-4 可播、seq5 起 1403，与第几集无关，按账号总量算。
+      //   长视频会员片（chargeType=2，40 金币）：每号 1 张券 —— 新号第一次能直接解锁拿到 m3u8，
+      //     同一号再解锁第二部就 1403。所以「券」就是用来免费体验会员/金币内容的。
+      //   免费长视频（chargeType=1）不消耗券。
+      // 结论：1403 一律换新游客号 = 立刻拿到新券，可以一直续下去。
+      if (r.code === 1403 && tried < GUEST_SWAP_MAX) {
+        $("#pNote").innerHTML = '<span class=warn>' + (S.curCharge === 2 ? "本号长视频券（会员片）已用完" : "本号观影券已用完") +
+          '，自动换新游客号续看…（第 ' + (tried + 1) + ' 次）</span>';
         return guestLogin({ persist: false }).then(function (g) {
           if (!g.ok) return finishDetail(r);
-          return fetchDetail(b, tried + 1, g.token); // 把借来的 token 传给下一次尝试
+          return fetchDetail(b, tried + 1, g.token); // 新号 = 新额度，把 token 传下去
         });
       }
       if (r.code === 1403 && S.lines.length && tried < S.lines.length) {
@@ -577,7 +618,7 @@ function goChap(i, silent) {
     function finishDetail(r) {
       if (r.code === 200 && r.data && (r.data.content === "-1" || r.data.content === -1)) {
         $("#pStage").innerHTML = '<p class=err>该片上游没有片源（服务端返回 content=-1）——' +
-          '通常是会员/下架资源，换线路也拿不到地址。</p>' +
+          '换线路、换游客号都拿不到地址，属片源本身的问题，不是券的问题。</p>' +
           '<p><button class=ghost id=btnErrNext>换下一部</button> <button class=ghost id=btnErrKey2>换 KEY 试试</button></p>';
         markDead(S.domain, S.curRes);
         wireNext();
@@ -587,7 +628,9 @@ function goChap(i, silent) {
       if (r.code !== 200) {
         var why = r.code === 401
           ? "取播放地址需要有效身份（目录与章节游客可看，只有这一步服务端硬验 token）。点右上角 KEY 登录游客号或粘贴新的 Authorization。"
-          : r.code === 1403 ? "该片要会员/金币（服务端 1403）：换新游客号也拿不到地址，属真实权益门槛。点「换下一部」看免费片，或点右上角 KEY 换成有会员/金币的账号。"
+          : r.code === 1403 ? (S.curCharge === 2
+              ? "长视频券已用尽（会员片每号 1 张），换号也没能续上（服务端 1403）。点「换下一部」看别的，或点右上角 KEY 换账号。"
+              : "观影券已用尽且换号仍未续上（服务端 1403）。点「换下一部」继续看，或点右上角 KEY 换账号。")
           : esc(r.msg || "");
         $("#pStage").innerHTML = '<p class=err>' + esc(r.code) + " · " + why +
           '</p><p><button class=ghost id=btnErrNext>换下一部</button>' +
