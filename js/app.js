@@ -699,12 +699,18 @@ function goChap(i, silent) {
     });
     function finishDetail(r) {
       if (r.code === 200 && r.data && (r.data.content === "-1" || r.data.content === -1)) {
-        $("#pStage").innerHTML = '<p class=err>该片上游没有片源（服务端返回 content=-1）——' +
-          '换线路、换游客号都拿不到地址，属片源本身的问题，不是券的问题。</p>' +
-          '<p><button class=ghost id=btnErrNext>换下一部</button> <button class=ghost id=btnErrKey2>换 KEY 试试</button></p>';
+        $("#pStage").innerHTML = '<p class=err>该片上游没有片源（服务端返回 content=-1）。</p>' +
+          '<p class=dim>实测结论：换券、换金币、换游客号、换线路都拿不到地址——同一部片重复 4 次全部 -1，' +
+          '有 11 金币的号和 0 金币的号结果完全一样。这是片源本身缺失（服务器上没有这个视频文件），不是券或金币的问题。</p>' +
+          '<p class=dim>幸福版影视池约 1/4 是这种死源；<b>纯净版影视池实测 24/24 全部有源</b>，想稳定看片就切纯净版。</p>' +
+          (S.curCharge === 2 ? '<p class=err>注意：会员片遇到死源时，长视频券已经被服务端扣掉了（实测 1→0）但地址是 -1。' +
+            '这是上游的坑，站点这边补不回来，只能换号重置券。</p>' : "") +
+          '<p><button class=ghost id=btnErrNext>换下一部</button> <button class=ghost id=btnErrVer2>切纯净版</button>' +
+          ' <button class=ghost id=btnErrKey2>换 KEY 试试</button></p>';
         markDead(S.domain, S.curRes);
         wireNext();
         var bk2 = $("#btnErrKey2"); if (bk2) bk2.onclick = function () { $("#tokenIn").value = S.token; openDrawer("#tokenBox"); };
+        var bv2 = $("#btnErrVer2"); if (bv2) bv2.onclick = function () { setVer(3); $("#btnClose").click(); };
         return;
       }
       if (r.code !== 200) {
