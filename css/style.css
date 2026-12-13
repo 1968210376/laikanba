@@ -94,6 +94,11 @@ main{max-width:1320px;margin:0 auto;padding:12px}
 .drawer-dim.on{display:block}
 .drawer button.dclose{position:absolute;right:12px;top:10px;background:var(--panel);color:var(--dim);border:1px solid var(--line);border-radius:8px;width:32px;height:32px;padding:0;font-size:22px;line-height:1;margin:0;z-index:2}
 .drawer button.dclose:hover{color:var(--acc);border-color:var(--acc)}
+.drawer .wallet{border:1px solid var(--line);border-radius:9px;padding:9px 10px;margin:4px 0 10px;background:var(--panel)}
+.drawer .wallet .wrow{font-size:12.5px;color:var(--dim);margin-bottom:6px}
+.drawer .wallet .wrow b{color:var(--acc);font-size:13.5px}
+.drawer .wallet .row2{margin:4px 0}
+.drawer .wallet p.dim{margin:6px 0 0;font-size:11.5px;line-height:1.5}
 #tokenTip{font-size:12.5px}#tokenTip.ok{color:var(--ok)}#epCnt{font-size:12px;color:var(--dim);margin-left:6px}
 .epwrap{max-height:280px;overflow:auto;margin:8px 0;border:1px solid var(--line);border-radius:8px}
 table{border-collapse:collapse;width:100%;font-size:12px}th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left}
