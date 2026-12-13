@@ -415,6 +415,13 @@ function loadList(reset) {
   return call("/api/" + S.domain + "/list", body).then(function (r) {
     var rows = r.data || r.rows || [];
     S.list = S.list.concat(rows);
+    // 会员片（chargeType=2）在幸福版里大量 content=-1/1403，实测可播率极低：
+    // 排序时把非会员片提到前面（同档内保持上游顺序），减少"点进去放不出来"。
+    if (S.domain !== "fiction" && S.domain !== "cartoon") {
+      var free = [], vip = [];
+      S.list.forEach(function (x) { (x.chargeType === 2 ? vip : free).push(x); });
+      S.list = free.concat(vip);
+    }
     $("#cnt").textContent = "共 " + (r.total || S.list.length) + " 项 · 已载 " + S.list.length;
     $("#grid").innerHTML = S.list.length ? S.list.map(cardHtml).join("")
       : '<p class=tip>' + esc(S.domain) + " 在<b>" + VLABEL[S.ver] + "</b>档位下内容为空 ——" +
@@ -585,6 +592,7 @@ function goChap(i, silent) {
         $("#pStage").innerHTML = '<p class=err>' + esc(r.code) + " · " + why +
           '</p><p><button class=ghost id=btnErrNext>换下一部</button>' +
           ' <button class=ghost id=btnErrKey>点此换 KEY</button> <button class=ghost id=btnErrVer>切纯净版</button></p>';
+        if (r.code === 1403) markDead(S.domain, S.curRes);   // 会员/金币硬门槛：记下来，换下一部时跳过
         var bk = $("#btnErrKey"); if (bk) bk.onclick = function () { $("#tokenIn").value = S.token; openDrawer("#tokenBox"); };
         var bv = $("#btnErrVer"); if (bv) bv.onclick = function () { setVer(3); $("#btnClose").click(); };
         wireNext();
