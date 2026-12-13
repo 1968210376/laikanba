@@ -51,6 +51,9 @@ main{max-width:1320px;margin:0 auto;padding:12px}
 .card .s{font-size:11px;color:var(--dim);display:flex;justify-content:space-between;gap:5px}
 .bdg{position:absolute;top:6px;left:6px;font-size:10.5px;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.66);color:#fff}
 .cw{position:relative}.fin{position:absolute;right:6px;bottom:6px;font-size:10.5px;background:rgba(0,0,0,.7);border-radius:4px;padding:1px 5px;color:var(--dim)}
+.bdg2{position:absolute;top:6px;right:6px;font-size:10.5px;padding:1px 5px;border-radius:4px;background:rgba(190,60,60,.85);color:#fff}
+.card.dead .cv{filter:grayscale(1) brightness(.55)}
+.card.dead{opacity:.72}
 .pill{font-size:10.5px;padding:1px 5px;border-radius:4px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
 .pill.free{color:var(--ok);border-color:var(--ok)}.pill.coin{color:var(--warn);border-color:var(--warn)}.pill.vip{color:#c792ea;border-color:#c792ea}
 .more{display:flex;justify-content:center;padding:14px}
