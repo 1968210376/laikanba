@@ -252,5 +252,23 @@ chk("第 2 页上一页可用", !!(doc.getElementById("btnPgPrev") && !doc.getEl
 click(doc.getElementById("btnPgPrev"));
 chk("点上一页回到 page=1", await waitFor(() => apis().some((x) => /\/list/.test(x.url) && /"page":1/.test(x.body)), 45), "");
 
+console.log("== [S9] 钱包：签到 / 做任务领金币 ==");
+chk("钱包区块已渲染", /金币/.test(htmlSrc) && /id=btnSign/.test(htmlSrc) && /id=btnFarm/.test(htmlSrc), "");
+chk("签到按钮已绑定", typeof doc.getElementById("btnSign").onclick === "function", "");
+chk("任务按钮已绑定", typeof doc.getElementById("btnFarm").onclick === "function", "");
+click(doc.getElementById("btnSign"));
+chk("签到发出 POST /user/signIn", await waitFor(() => apis().some((x) => /\/user\/signIn/.test(x.url) && /"id":1/.test(x.body)), 40),
+    (apis().filter((x) => /\/user\/signIn/.test(x.url)).pop() || {}).body || "");
+chk("签到后回读 loginInfo(GET)", await waitFor(() => seen.some((x) => /\/user\/loginInfo/.test(x.url) && !x.body), 40), "");
+click(doc.getElementById("btnFarm"));
+chk("任务发 taskFinishUp type=1/2/3", await waitFor(() => [1, 2, 3].every((t) =>
+    apis().some((x) => /\/user\/taskFinishUp/.test(x.url) && x.body === JSON.stringify({ type: t }))), 50),
+    apis().filter((x) => /taskFinishUp/.test(x.url)).map((x) => x.body).join(" "));
+chk("任务列表用 GET 拉取", await waitFor(() => seen.some((x) => /\/user\/taskList/.test(x.url) && !x.body), 40), "");
+chk("领奖发 receiveAward(taskRecordId)", await waitFor(() => apis().some((x) => /\/user\/receiveAward/.test(x.url) && /taskRecordId/.test(x.body)), 50),
+    apis().filter((x) => /receiveAward/.test(x.url)).length + " 次领奖");
+chk("钱包数字已回填", await waitFor(() => /\d/.test((doc.getElementById("wGold") || {}).textContent || ""), 40),
+    "金币=" + ((doc.getElementById("wGold") || {}).textContent || "—") + " 券=" + ((doc.getElementById("wCinema") || {}).textContent || "—"));
+
 console.log("\n静态站测试: %d 通过 / %d 失败", pass, fail);
 process.exit(fail ? 1 : 0);
